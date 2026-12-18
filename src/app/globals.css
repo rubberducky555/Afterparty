@@ -1,1 +1,87 @@
 @import "tailwindcss";
+
+/*
+ * Design tokens. Neutral placeholder values: the real palette replaces these later.
+ * Components use only the token classes mapped in @theme below (see CLAUDE.md).
+ */
+:root {
+  /* colours — light */
+  --background: #ffffff;
+  --surface: #f4f4f5;
+  --text: #18181b;
+  --muted: #71717a;
+  --border: #d4d4d8;
+  --primary: #27272a;
+  --on-primary: #fafafa;
+  --success: #15803d;
+  --warning: #b45309;
+  --danger: #b91c1c;
+
+  /* radius */
+  --corner-sm: 0.25rem;
+  --corner-md: 0.5rem;
+  --corner-lg: 0.75rem;
+
+  /* spacing */
+  --space-xs: 0.25rem;
+  --space-sm: 0.5rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* colours — dark */
+    --background: #09090b;
+    --surface: #18181b;
+    --text: #f4f4f5;
+    --muted: #a1a1aa;
+    --border: #3f3f46;
+    --primary: #e4e4e7;
+    --on-primary: #18181b;
+    --success: #4ade80;
+    --warning: #fbbf24;
+    --danger: #f87171;
+  }
+}
+
+/* Map tokens into Tailwind: bg-surface, text-muted, rounded-md, p-md, gap-sm, … */
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+
+  --radius-sm: var(--corner-sm);
+  --radius-md: var(--corner-md);
+  --radius-lg: var(--corner-lg);
+
+  --spacing-xs: var(--space-xs);
+  --spacing-sm: var(--space-sm);
+  --spacing-md: var(--space-md);
+  --spacing-lg: var(--space-lg);
+  --spacing-xl: var(--space-xl);
+}
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+  }
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border);
+  }
+  body {
+    background: var(--background);
+    color: var(--text);
+    min-height: 100dvh;
+  }
+}

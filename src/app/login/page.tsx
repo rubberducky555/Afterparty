@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import { Button, Card, Input, cn } from "@/components/ui";
 import { backend, getMyProfile, needsProfileSetup } from "@/lib/backend";
 
 type Mode = "signIn" | "signUp";
@@ -84,43 +85,36 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="p-4 max-w-sm mx-auto">
+    <main className="mx-auto flex max-w-sm flex-col gap-md p-md">
       <h1 className="text-xl font-semibold">Login</h1>
 
       {signedInAs !== null && (
-        <div className="mt-4 rounded border p-3 text-sm">
+        <Card className="text-sm">
           Signed in as <b>{signedInAs}</b>.{" "}
-          <button type="button" className="underline" onClick={signOut}>
+          <Button variant="ghost" className="p-0" onClick={signOut}>
             Sign out
-          </button>
-        </div>
+          </Button>
+        </Card>
       )}
 
-      <div className="mt-4 flex border-b">
+      <div className="flex border-b border-border">
         {(["signIn", "signUp"] as const).map((m) => (
           <button
             key={m}
             type="button"
             onClick={() => setMode(m)}
-            className={`flex-1 py-2 ${mode === m ? "border-b-2 border-black font-semibold" : "text-gray-500"}`}
+            className={cn("flex-1 py-sm", mode === m ? "border-b-2 border-primary font-semibold" : "text-muted")}
           >
             {m === "signIn" ? "Sign in" : "Sign up"}
           </button>
         ))}
       </div>
 
-      <form onSubmit={onSubmit} className="mt-4 flex flex-col gap-3">
+      <form onSubmit={onSubmit} className="flex flex-col gap-sm">
         {mode === "signUp" && (
-          <input
-            className="rounded border p-2"
-            placeholder="Name"
-            autoComplete="name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
+          <Input placeholder="Name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
         )}
-        <input
-          className="rounded border p-2"
+        <Input
           type="email"
           placeholder="Email"
           autoComplete="email"
@@ -128,8 +122,7 @@ export default function LoginPage() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
-        <input
-          className="rounded border p-2"
+        <Input
           type="password"
           placeholder="Password (8+ characters)"
           autoComplete={mode === "signUp" ? "new-password" : "current-password"}
@@ -138,10 +131,10 @@ export default function LoginPage() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
-        {error && <p className="text-sm text-red-600">{error}</p>}
-        <button type="submit" disabled={busy} className="rounded bg-black p-2 text-white disabled:opacity-50">
+        {error && <p className="text-sm text-danger">{error}</p>}
+        <Button type="submit" block disabled={busy}>
           {busy ? "…" : mode === "signIn" ? "Sign in" : "Create account"}
-        </button>
+        </Button>
       </form>
     </main>
   );

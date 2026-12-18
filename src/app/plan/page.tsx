@@ -1,8 +1,8 @@
 export default function PlannerPage() {
   return (
-    <main className="p-4">
+    <main className="p-md">
       <h1 className="text-xl font-semibold">Planner</h1>
-      <p className="text-sm text-gray-500">Placeholder (P1)</p>
+      <p className="text-sm text-muted">Placeholder (P1)</p>
     </main>
   );
 }

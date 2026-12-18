@@ -1,8 +1,8 @@
 export default function DevPage() {
   return (
-    <main className="p-4">
+    <main className="p-md">
       <h1 className="text-xl font-semibold">Dev</h1>
-      <p className="text-sm text-gray-500">Placeholder (P2)</p>
+      <p className="text-sm text-muted">Placeholder (P2)</p>
     </main>
   );
 }

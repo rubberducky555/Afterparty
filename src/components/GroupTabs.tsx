@@ -19,7 +19,7 @@ export default function GroupTabs({ groupId }: { groupId: string }) {
             key={t}
             type="button"
             onClick={() => setTab(t)}
-            className={`flex-1 py-3 ${tab === t ? "border-b-2 border-black font-semibold" : "text-gray-500"}`}
+            className={`flex-1 py-3 ${tab === t ? "border-b-2 border-primary font-semibold" : "text-muted"}`}
           >
             {t}
           </button>

@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Button, Card, Input, Switch } from "@/components/ui";
 import { getMyProfile, saveMyProfile } from "@/lib/backend";
 import type { Place, Profile } from "@/lib/types";
 
@@ -16,34 +17,6 @@ function normalizePhone(raw: string): string {
   return s;
 }
 const isPhone = (s: string) => /^\+\d{8,15}$/.test(s);
-
-function Switch({
-  checked,
-  onChange,
-  label,
-  hint,
-}: {
-  checked: boolean;
-  onChange: (v: boolean) => void;
-  label: ReactNode;
-  hint?: ReactNode;
-}) {
-  return (
-    <label className="flex items-start gap-3 py-2">
-      <input
-        type="checkbox"
-        role="switch"
-        className="mt-1 h-5 w-5 shrink-0"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-      />
-      <span>
-        <span className="block">{label}</span>
-        {hint && <span className="block text-sm text-gray-500">{hint}</span>}
-      </span>
-    </label>
-  );
-}
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -158,61 +131,52 @@ export default function ProfilePage() {
     }
   }
 
-  if (loading) return <main className="p-4">Loading…</main>;
+  if (loading) return <main className="p-md text-muted">Loading…</main>;
   if (!profile)
     return (
-      <main className="p-4">
-        <p className="text-red-600">{error ?? "Couldn't load your profile."}</p>
+      <main className="p-md">
+        <p className="text-danger">{error ?? "Couldn't load your profile."}</p>
       </main>
     );
 
-  const input = "w-full rounded border p-2";
-
   return (
-    <main className="mx-auto max-w-md p-4">
+    <main className="mx-auto max-w-md p-md">
       <h1 className="text-xl font-semibold">Profile setup</h1>
-      <p className="text-sm text-gray-500">{profile.email}</p>
+      <p className="text-sm text-muted">{profile.email}</p>
 
-      <form onSubmit={onSave} className="mt-4 flex flex-col gap-4">
-        <label className="block">
-          <span className="text-sm font-medium">Name</span>
-          <input className={input} value={profile.name} onChange={(e) => update({ name: e.target.value })} />
-        </label>
+      <form onSubmit={onSave} className="mt-md flex flex-col gap-md">
+        <Input label="Name" value={profile.name} onChange={(e) => update({ name: e.target.value })} />
 
-        <label className="block">
-          <span className="text-sm font-medium">Phone</span>
-          <input
-            className={input}
-            type="tel"
-            inputMode="tel"
-            placeholder="+91 98765 43210"
-            value={profile.phone}
-            onChange={(e) => update({ phone: e.target.value })}
-          />
-        </label>
+        <Input
+          label="Phone"
+          type="tel"
+          inputMode="tel"
+          placeholder="+91 98765 43210"
+          value={profile.phone}
+          onChange={(e) => update({ phone: e.target.value })}
+        />
 
-        <div>
+        <div className="flex flex-col gap-xs">
           <span className="text-sm font-medium">Home</span>
           {profile.home && (
-            <p className="rounded border bg-gray-50 p-2 text-sm">
-              ✓ {profile.home.label}{" "}
-              <span className="text-gray-500">
+            <Card className="p-sm text-sm">
+              <span className="text-success">✓</span> {profile.home.label}{" "}
+              <span className="text-muted">
                 ({profile.home.lat.toFixed(4)}, {profile.home.lng.toFixed(4)})
               </span>
-            </p>
+            </Card>
           )}
-          <input
-            className={`${input} mt-1`}
+          <Input
             placeholder={profile.home ? "Search to change your home" : "Search: Dwarka, Saket, Noida Sec 18…"}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-          {searching && <p className="text-sm text-gray-500">Searching…</p>}
+          {searching && <p className="text-sm text-muted">Searching…</p>}
           {results.length > 0 && (
-            <ul className="mt-1 divide-y rounded border">
+            <ul className="divide-y divide-border rounded-md border border-border bg-surface">
               {results.map((p) => (
                 <li key={`${p.label}-${p.lat}-${p.lng}`}>
-                  <button type="button" className="w-full p-2 text-left" onClick={() => pickHome(p)}>
+                  <button type="button" className="w-full p-sm text-left" onClick={() => pickHome(p)}>
                     {p.label}
                   </button>
                 </li>
@@ -220,27 +184,25 @@ export default function ProfilePage() {
             </ul>
           )}
           {!searching && query.trim().length >= 2 && results.length === 0 && (
-            <p className="text-sm text-gray-500">No places found.</p>
+            <p className="text-sm text-muted">No places found.</p>
           )}
           {source && results.length > 0 && (
-            <p className="text-xs text-gray-400">
+            <p className="text-xs text-muted">
               via {source === "location" ? "Amazon Location" : "offline Delhi list"}
             </p>
           )}
         </div>
 
-        <fieldset className="rounded border p-3">
-          <legend className="px-1 text-sm font-medium">Emergency contact</legend>
-          <input
-            className={input}
+        <Card className="flex flex-col gap-sm">
+          <span className="text-sm font-medium">Emergency contact</span>
+          <Input
             placeholder="Name (e.g. Mummy)"
             value={profile.emergencyContact?.name ?? ""}
             onChange={(e) =>
               update({ emergencyContact: { name: e.target.value, phone: profile.emergencyContact?.phone ?? "" } })
             }
           />
-          <input
-            className={`${input} mt-2`}
+          <Input
             type="tel"
             inputMode="tel"
             placeholder="Phone"
@@ -249,9 +211,9 @@ export default function ProfilePage() {
               update({ emergencyContact: { name: profile.emergencyContact?.name ?? "", phone: e.target.value } })
             }
           />
-        </fieldset>
+        </Card>
 
-        <div className="divide-y">
+        <div className="divide-y divide-border">
           <Switch
             checked={profile.consentLocation}
             onChange={(v) => update({ consentLocation: v })}
@@ -272,12 +234,12 @@ export default function ProfilePage() {
           />
         </div>
 
-        {error && <p className="text-sm text-red-600">{error}</p>}
-        {saved && <p className="font-semibold text-green-700">Saved ✓</p>}
+        {error && <p className="text-sm text-danger">{error}</p>}
+        {saved && <p className="font-semibold text-success">Saved ✓</p>}
 
-        <button type="submit" disabled={saving} className="rounded bg-black p-3 text-white disabled:opacity-50">
+        <Button type="submit" block disabled={saving} className="py-md">
           {saving ? "Saving…" : "Save"}
-        </button>
+        </Button>
         {saved && (
           <Link href="/" className="text-center underline">
             Go to my groups →
