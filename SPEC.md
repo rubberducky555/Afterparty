@@ -113,7 +113,8 @@ Docs Claude Code must read before changing backend code (all under `https://docs
   api/...                           route handlers (§7)
 /src/components/                    GroupTabs, PlanTab, RidesTab, LiveTab, CrowdCard, SosButton, FakeCall, ...
 /src/lib/
-  backend.ts                        SDK clients: browser (as user) and server (service_role)
+  backend.ts                        browser SDK client (as the signed-in user, RLS applies)
+  backend.server.ts                 server SDK client (service_role via the app's IAM role; server-only, never import in browser code)
   auth.ts                           get the signed-in user in route handlers
   types.ts                          UI types (§6)
   geo.ts, time.ts                   geohash, bearing, distance, IST helpers
