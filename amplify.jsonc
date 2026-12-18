@@ -1,0 +1,28 @@
+// AfterParty — app + backend config for the new AWS Amplify.
+// Format: https://docs.aws.amazon.com/amplify/latest/userguide/yml-specification-syntax.md
+// No trailing commas: `aws amplifygen3 local run` rejects them.
+{
+  "name": "afterparty",
+
+  // Next.js: the Amplify adapter builds the app into .amplify (ssr-amplify-support.md)
+  "deploy": {
+    "install": "npm ci",
+    "build": "npx @aws-amplifygen3/adapter-nextjs",
+    "output_directory": ".amplify"
+  },
+
+  // Postgres + auth + data API. Tables and RLS live in migrations/ (always that folder).
+  // A block we write replaces the auth defaults, so emailAndPassword must stay enabled.
+  "backend": {
+    "auth": {
+      "appName": "AfterParty",
+      "emailAndPassword": { "enabled": true }
+    }
+  },
+
+  // main -> production, dev and other branches -> preview
+  "env": {
+    "production": {},
+    "preview": {}
+  }
+}

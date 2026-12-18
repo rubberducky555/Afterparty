@@ -1,5 +1,10 @@
 node_modules
-dist
+.next
+out
+next-env.d.ts
+*.tsbuildinfo
 .env*
-amplify_outputs.json
+# Amplify build output and local backend state (backend-add-remove.md: don't commit these)
 .amplify
+.secrets/
+amplify.local.json

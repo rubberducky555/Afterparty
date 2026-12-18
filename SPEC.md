@@ -2,18 +2,18 @@
 
 > "Every NYE plan ends at midnight. Ours ends when the last friend reaches home."
 
-Winter Hacks (WeMakeDevs × AWS Builder Center), Dec 17–20, 2026. Team of 2.
+Winter Hacks (WeMakeDevs × AWS Builder Center), Dec 17–20, 2026. Team of 2 (one developer).
 
-|                         |                                                                                               |
-| ----------------------- | --------------------------------------------------------------------------------------------- |
-| Repo                    | https://github.com/rubberducky555/Afterparty                                                  |
-| Team                    | [@rubberducky555](https://github.com/rubberducky555) · [@kodes15](https://github.com/kodes15) |
-| P1 — "Before the night" | [@kodes15](https://github.com/kodes15)                                                        |
-| P2 — "During the night" | [@rubberducky555](https://github.com/rubberducky555)                                          |
+|              |                                                                                                                                                                  |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Repo         | https://github.com/rubberducky555/Afterparty                                                                                                                     |
+| Developer    | [@rubberducky555](https://github.com/rubberducky555) — builds everything, with Claude Code                                                                       |
+| AWS account  | [@kodes15](https://github.com/kodes15)'s account — kodes is the owner; rubberducky works in it as an invited team member                                         |
+| kodes's jobs | Owner tasks only: invite rubberducky (Settings → Team), keep an eye on Billing, approve anything that needs the owner, second phone + "friend" in the demo video |
 
-Git: three long-lived branches, each connected to Amplify and deployed automatically on push: `main` (integration + demo), `dev-p1` (@kodes15), `dev-p2` (@rubberducky555). Work on your own dev branch, merge into `main` with small PRs the other person glances at. Shared files (§4) only change in a PR both have seen.
-**AWS:** no CLI, no IAM users, no CloudShell. Everything deploys from GitHub through the **Amplify console** (§3a), in **ap-south-1 (Mumbai)**. SMS and calls go through **Twilio**. Bedrock spend is capped at **$50** (§8.5).
-**Every coding-agent session starts with:** "Read SPEC.md. You are building the **[Before the night | During the night]** journey only. Do not edit files owned by the other journey."
+Git: two branches, both connected to Amplify and deployed automatically on push: `dev` (day-to-day work) and `main` (stable, used for the demo video). Merge `dev` → `main` only when a full flow works.
+**AWS:** the **new AWS Amplify** (console path `amplifygen3`) — _not_ Amplify Gen 2. Next.js app + Amplify backend (Postgres, Auth, data API), deployed by **git push** from the Amplify console, in **ap-southeast-2 (Sydney)**. No AWS CLI, no IAM users, no CloudShell, no `ampx`. SMS and calls go through **Twilio**. Bedrock spend is capped at **$50** (§8.5).
+**Every Claude Code session starts with:** "Read SPEC.md and CLAUDE.md. Today's task: <one item from §12>." The two "journeys" (Plan = before the night, Night = during the night) are now **modules**, not people — they keep the code organised and make it easy to hand Claude Code one module at a time.
 
 ---
 
@@ -66,90 +66,82 @@ All UI/UX styling. v1 = functional screens with Tailwind defaults.
 
 ---
 
-## 3. Tech stack — Amplify Gen 2, deployed from GitHub
+## 3. Tech stack — new AWS Amplify + Next.js
 
-| Concern            | Choice                                                                                                                                                                                                                                                                                  |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Frontend           | React + Vite + TypeScript + Tailwind, at the **repo root** (Amplify's standard layout), hosted by **Amplify Hosting**                                                                                                                                                                   |
-| Backend definition | **Amplify Gen 2** — TypeScript in `/amplify`, deployed by the Amplify console on every push                                                                                                                                                                                             |
-| Auth               | `defineAuth` → **Cognito**, **email + password** (see §11: phone OTP needs Indian SMS registration)                                                                                                                                                                                     |
-| Data + API         | `defineData` → **AppSync GraphQL + DynamoDB** (one table per model). Reads straight from models; every write that needs rules goes through a **custom mutation backed by a Lambda**                                                                                                     |
-| Live updates       | **Real-time subscriptions** (`observeQuery`) on Member and GroupEvent — no polling                                                                                                                                                                                                      |
-| Compute            | `defineFunction` → **Lambda, Node.js/TypeScript**                                                                                                                                                                                                                                       |
-| File upload        | `defineStorage` → **S3** (cab plate photos)                                                                                                                                                                                                                                             |
-| Maps / routes      | **Amazon Location Service** place index + route calculator, created with CDK in `backend.ts`                                                                                                                                                                                            |
-| Transit            | Hand-made JSON of last metro departures for chosen Delhi stations (`data/metro_last_trains.json`, bundled into P1 functions)                                                                                                                                                            |
-| Agent              | **Amplify AI kit**: `a.conversation` on **Amazon Bedrock**, with our queries as tools; chat UI from `@aws-amplify/ui-react-ai`                                                                                                                                                          |
-| Timers             | **EventBridge Scheduler** one-time schedules, created at runtime by a Lambda; schedule group + role via CDK                                                                                                                                                                             |
-| Escalation         | **Step Functions** state machine via CDK, steps run a night Lambda                                                                                                                                                                                                                      |
-| SMS + voice        | **Twilio** REST API, called from night Lambdas with `fetch`. Trial account: only verified numbers (max 5). Credentials are **Amplify secrets** `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER` (Amplify console → app → Secrets; read with `secret('…')`), never in git |
-| Backup alerts      | Real-time in-app alerts (subscriptions) + browser notifications (Notification API) while the app is open                                                                                                                                                                                |
-| Account / Region   | **`ap-south-1` (Mumbai)** for every resource, branch and Bedrock call. The account must allow Mumbai: AWS's new Free plan assigns Indian accounts to Sydney and doesn't support other Regions, so use an account where Mumbai is selectable (see §11)                                   |
+| Concern                 | Choice                                                                                                                                                                                              |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| App                     | **Next.js (App Router) + TypeScript + Tailwind**, deployed by the new AWS Amplify (hosting + server compute)                                                                                        |
+| Backend                 | **Amplify backend**: PostgreSQL 17 + managed auth (Better Auth) + generated PostgREST-compatible data API. Tables and access rules are **SQL migrations** in `/migrations`, applied on every deploy |
+| Auth                    | Amplify backend auth, **email + password** (§11: SMS-based login needs Indian SMS registration)                                                                                                     |
+| Client access           | Amplify client SDK `@aws-amplifygen3/backend-client-js`: the browser reads data **as the signed-in user** (row-level security decides what they see). Backend URL + publishable key reach the browser via `env` in `next.config.ts`; session kept with `sessionStore: 'cookie'` so route handlers can read it |
+| Writes + business logic | **Next.js route handlers** under `src/app/api/` — they check the user, then write with **full access** (`service_role`) via the same SDK. There is **no secret key**: the server client SigV4-signs requests with the environment's IAM role (`awsCredentialsProvider: fromNodeProviderChain()`), in `src/lib/backend.server.ts` |
+| Live board              | Poll every 5 s (no built-in realtime assumed)                                                                                                                                                       |
+| Escalation timer        | **One tick per minute**: EventBridge Scheduler → tiny console-made Lambda → `POST /api/cron/tick` (§8.4). No Step Functions                                                                         |
+| Maps / places           | Amazon Location via AWS SDK from route handlers **if** the app's IAM role is allowed to call it (the role always has backend access, not necessarily Location/Bedrock); fallback `data/places_delhi.json` + straight-line travel estimates                                     |
+| Transit                 | `data/metro_last_trains.json` (hand-made)                                                                                                                                                           |
+| AI                      | Bedrock **Nova Lite** in Sydney from a route handler, one call per message, hard cap $50 (§8.5); form fallback                                                                                      |
+| SMS + voice             | **Twilio** REST API via `fetch` from route handlers                                                                                                                                                 |
+| Secrets                 | Amplify console → **Environment variables** (secret): `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`, `CRON_SECRET`; plain: `APP_URL`, `DEMO_MODE`                                 |
+| Account / Region        | kodes's account (Free plan, $100 credits), **Sydney**. Free plan pauses a backend unused for 7 days — resume before judging if needed                                                               |
+
+Docs Claude Code must read before changing backend code (all under `https://docs.aws.amazon.com/amplify/latest/userguide/`): `deploy-backend.md`, `backend-how-it-works.md`, `backend-add-remove.md`, `backend-database.md`, `backend-auth.md`, `backend-data-api.md`, `backend-rls.md`, `backend-keys.md`, `backend-server-code.md`, `backend-lambda-schedule.md`, `environment-variables.md`, `build-settings-configuration.md`, `frameworks.md`; also useful: `yml-specification-syntax.md` (amplify.jsonc reference), `ssr-amplify-support.md` (Next.js), `backend-data.md` (migrations), `backend-auth-password.md`, `backend-auth-sessions.md`, `backend-auth-server-side.md`, and the [client SDK README](https://github.com/aws-amplifygen3/amplifygen3/blob/main/packages/client-sdk/js/README.md). **When the docs and this spec disagree on syntax, the docs win; update this spec.**
 
 ### 3a. How deploying works
 
-1. Amplify console → **Create app** → GitHub → `rubberducky555/Afterparty` → branch `main`. Then **Add branch** `dev-p1` and `dev-p2`. Each branch gets its **own backend** (its own Cognito, tables, functions).
-2. `git push` to a branch → Amplify builds frontend + backend for that branch (~5–10 min). Watch the build log in the console.
-3. **Local frontend:** in the Amplify console, open your branch → _Deployed backend resources_ → **Download `amplify_outputs.json`** → put it at the repo root (gitignored) → `npm run dev`. Your local UI then talks to your branch's backend.
-4. No `npx ampx sandbox` — it needs CLI credentials. Backend changes are tested by pushing to your dev branch.
-5. Batch backend changes; iterate on UI locally. Never push untested schema changes to `main`.
+1. The Amplify app **afterparty** (Sydney) is connected to `rubberducky555/Afterparty`. Framework: **Next.js**. Build settings come from `amplify.jsonc`, which overrides the console: install `npm ci`, build `npx @aws-amplifygen3/adapter-nextjs` (the Amplify adapter runs `next build`), output `.amplify`. Check that the old Gen 2 `pipeline-deploy` command is gone from the console build settings. Node ≥ 22.12 (SDK requirement, `engines` in `package.json`).
+2. The backend is turned on **once in the console** (**Add data and auth**). A git push does **not** create a backend, even with the `backend` block committed in `amplify.jsonc` (the block only holds settings, e.g. `backend.auth`). After that, **each push** applies new migrations (`migrations/<14-digit UTC timestamp>_<description>.sql`, in name order), then builds and deploys the site — usually in about a minute. Deployments set `AMPLIFY_BACKEND_URL` and `AMPLIFY_BACKEND_PUBLISHABLE_KEY` (not secrets) for the build and runtime.
+3. Environments: `main` → **production**, `dev` (and any other branch) → **preview**. Each Git branch gets its own backend branch with its own database and users.
+4. **Testing:** UI layout locally with `npm run dev` — but it gets **no backend** (no URL/key; the local backend only runs via `aws amplifygen3 local run`, which we don't use). So login, data, route handlers with `service_role`, Twilio and Bedrock are all tested on the `dev` preview deployment.
+5. Never run `aws`, `aws amplifygen3`, `ampx` or `npm create` commands — no CLI credentials exist.
 
-## 4. Repo layout and ownership
+---
+
+## 4. Repo layout
 
 ```
-/SPEC.md, /CLAUDE.md, /README.md   SHARED — change only together
+/SPEC.md, /CLAUDE.md, /README.md    project docs — update SPEC.md first when a decision changes
+/amplify.jsonc                      app + backend config (format per build-settings-configuration.md)
+/migrations/                        SQL migrations: tables, grants, RLS (§6). Never edit an applied migration — add a new one
 /data/
-  metro_last_trains.json           P1
-  seed_group.json                  SHARED (demo group, 8 members, Delhi)
-  seed_venue_groups.json           P2 (synthetic other groups at Hauz Khas for the crowd pulse)
-/amplify/
-  backend.ts                       SHARED — defineBackend(...) + calls addPlanResources(backend) and addNightResources(backend). Nothing else.
-  auth/resource.ts                 SHARED (frozen after setup)
-  data/resource.ts                 SHARED — models + custom types frozen after setup; custom queries/mutations live in
-                                   the marked "// ---- P1 ops ----" and "// ---- P2 ops ----" sections, each person edits only theirs
-  storage/resource.ts              P2 (cab photos)
-  shared/                          SHARED — geo.ts (geohash, bearing, distance), time.ts (IST helpers), demo.ts
-  plan/
-    custom-resources.ts            P1 — export addPlanResources(backend): Location place index + route calculator, Location permissions + Bedrock usage guard (§8.5)
-    functions/<name>/resource.ts   P1 — plan-places, plan-groups, plan-invites, plan-compute, plan-rides
-    functions/<name>/handler.ts    P1
-  night/
-    custom-resources.ts            P2 — export addNightResources(backend): Step Functions, Scheduler group + role, Scheduler permissions; night functions get the Twilio secrets
-    functions/<name>/resource.ts   P2 — night-control, night-actions, night-escalate, night-crowd, night-share, night-seed
-    functions/<name>/handler.ts    P2
-/src/                              frontend (repo root)
-  types.ts                         SHARED — UI shapes from §6 (model types come from `Schema`)
-  api/client.ts                    SHARED — `export const client = generateClient<Schema>()` + small helpers
-  App.tsx, routes                  SHARED (set up first, then frozen)
-  pages/login/, profile/, home/, planner/, invite/        P1
-  pages/group/PlanTab.tsx, RidesTab.tsx                    P1
-  pages/group/LiveTab.tsx                                  P2
-  pages/group/GroupPage.tsx                                SHARED shell (tabs only)
-  pages/share/                                             P2
-  pages/dev/                                               P2 (hidden page: "Load demo data" button → seedDemo)
-  components/CrowdCard.tsx                                 P2 (P1 places it in PlanTab; P2 places it in LiveTab)
-amplify_outputs.json               gitignored — downloaded per branch from the Amplify console
+  metro_last_trains.json            plan module
+  places_delhi.json                 plan module (fallback place search, ~40 Delhi venues + localities)
+  seed_group.json                   demo group, 8 members, Delhi
+  seed_venue_groups.json            night module (synthetic groups at Hauz Khas for the crowd pulse)
+/scripts/tick-lambda.mjs            code pasted into the console Lambda (§8.4)
+/src/app/                           Next.js pages = §5 screens
+  login/, profile/, page.tsx (home), plan/, join/[token]/, g/[groupId]/, s/[token]/, dev/
+  api/...                           route handlers (§7)
+/src/components/                    GroupTabs, PlanTab, RidesTab, LiveTab, CrowdCard, SosButton, FakeCall, ...
+/src/lib/
+  backend.ts                        SDK clients: browser (as user) and server (service_role)
+  auth.ts                           get the signed-in user in route handlers
+  types.ts                          UI types (§6)
+  geo.ts, time.ts                   geohash, bearing, distance, IST helpers
+  plan.ts                           leave-by, buddies, rides (§8.1–8.3)
+  escalation.ts, twilio.ts          §8.4, §9
+  crowd.ts                          §8.7
+  bedrock.ts                        §8.5
 ```
 
-**P1 = "Before the night" (@kodes15). P2 = "During the night" (@rubberducky555).**
+**P1 = Plan module ("before the night"). P2 = Night module ("during the night").** Both are built by @rubberducky555. "Owner" columns below mean _which module the code belongs to_.
 
 ---
 
 ## 5. Screens (7)
 
-| #   | Route                | Screen          | Contents                                                                                                                                                                                                                                                                                                | Owner        |
-| --- | -------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| 1   | `/login`             | Login           | Email + password sign up / sign in (Cognito)                                                                                                                                                                                                                                                            | P1           |
-| 2   | `/profile`           | Profile setup   | Name, phone, home (place search → lat/lng), emergency contact name + phone, toggles: share live location with group, allow emergency SMS/call, **Safety mode** ("Extra protection when I travel home: never alone, faster alerts, share my cab details") — private, never shown to the group as a label | P1           |
-| 3   | `/`                  | Home            | My groups (cards with status), "Plan with agent" button                                                                                                                                                                                                                                                 | P1           |
-| 4   | `/plan`              | Planner chat    | Chat with agent → Plan card (venue, time, members, leave-by summary) → Approve / Edit                                                                                                                                                                                                                   | P1           |
-| 5   | `/g/:groupId`        | Group           | Tabs: **Plan** (P1), **Rides** (P1), **Live** (P2)                                                                                                                                                                                                                                                      | shell SHARED |
-| 6   | `/s/:token`          | Emergency share | Public, no login: name, last location map, last seen time, buddy name + phone, status. Shows "Reached home ✓" and stops sharing once checked in                                                                                                                                                         | P2           |
-| 7   | `/join/:inviteToken` | Join            | Group name, members, **"Invited by Aman (friend of Riya)"** → Join (→ profile setup if new user)                                                                                                                                                                                                        | P1           |
+| #   | Route                | Screen          | Contents                                                                                                                                                                                                                                                                                                | Owner      |
+| --- | -------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| 1   | `/login`             | Login           | Email + password sign up / sign in (Amplify backend auth)                                                                                                                                                                                                                                               | P1         |
+| 2   | `/profile`           | Profile setup   | Name, phone, home (place search → lat/lng), emergency contact name + phone, toggles: share live location with group, allow emergency SMS/call, **Safety mode** ("Extra protection when I travel home: never alone, faster alerts, share my cab details") — private, never shown to the group as a label | P1         |
+| 3   | `/`                  | Home            | My groups (cards with status), "Plan with agent" button                                                                                                                                                                                                                                                 | P1         |
+| 4   | `/plan`              | Planner chat    | Chat with agent → Plan card (venue, time, members, leave-by summary) → Approve / Edit                                                                                                                                                                                                                   | P1         |
+| 5   | `/g/:groupId`        | Group           | Tabs: **Plan** (P1), **Rides** (P1), **Live** (P2)                                                                                                                                                                                                                                                      | shell core |
+| 6   | `/s/:token`          | Emergency share | Public, no login: name, last location map, last seen time, buddy name + phone, status. Shows "Reached home ✓" and stops sharing once checked in                                                                                                                                                         | P2         |
+| 7   | `/join/:inviteToken` | Join            | Group name, members, **"Invited by Aman (friend of Riya)"** → Join (→ profile setup if new user)                                                                                                                                                                                                        | P1         |
 
 ### Group → Plan tab (P1)
 
-Venue, night start, each member: route home (metro/cab), **leave by** time, expected home time, buddy, and "invited by" (for friends of friends). **CrowdCard** (venue crowd pulse) with advice such as "Leave by 12:10 to beat the rush". Buttons: "Recompute", "Copy my invite link", "Start the night" (calls P2's `startNight`). Group creator sees a switch "Members can invite friends" and can remove any member.
+Venue, night start, each member: route home (metro/cab), **leave by** time, expected home time, buddy, and "invited by" (for friends of friends). **CrowdCard** (venue crowd pulse) with advice such as "Leave by 12:10 to beat the rush". Buttons: "Recompute", "Copy my invite link", "Start the night" (calls `POST /api/groups/[id]/night/start`). Group creator sees a switch "Members can invite friends" and can remove any member.
 
 ### Group → Rides tab (P1)
 
@@ -170,222 +162,86 @@ Safety-mode buttons (shown to everyone, highlighted when Safety mode is on):
 
 ---
 
-## 6. Data model — Amplify schema (`amplify/data/resource.ts`)
+## 6. Data model — Postgres (`/migrations`)
 
-Timestamps ISO 8601 with +05:30. Coordinates `{lat, lng}`. `viewers` = Cognito `sub` of every member of the group, kept up to date by the plan functions on create/join/remove; it's what lets members — and only members — read and subscribe to their group's data.
+Times are `timestamptz` (show in IST). Coordinates as `lat`/`lng` doubles. User ids are **`text`** because the user-id function `auth.uid()` returns text (`backend-rls.md`); roles are `anon`, `authenticated`, `service_role`. Tables live in `public`; helper functions in a `private` schema. The applied version is `migrations/20261218000000_init_schema.sql` (only `profiles.id` references `auth."user"(id)`, so seed members needn't be real users).
 
-```ts
-const schema = a
-  .schema({
-    // ---------- custom types ----------
-    LatLng: a.customType({
-      lat: a.float().required(),
-      lng: a.float().required(),
-    }),
-    Place: a.customType({
-      lat: a.float().required(),
-      lng: a.float().required(),
-      label: a.string().required(),
-      nearestStation: a.string(),
-    }),
-    EmergencyContact: a.customType({ name: a.string(), phone: a.string() }),
-    CabInfo: a.customType({
-      plate: a.string().required(),
-      driverName: a.string(),
-      photoKey: a.string(),
-      at: a.datetime(),
-    }),
-    InviteInfo: a.customType({
-      token: a.string(),
-      groupId: a.id(),
-      groupName: a.string(),
-      inviterName: a.string(),
-      viaName: a.string(),
-      memberNames: a.string().array(),
-    }),
-    CrowdSlot: a.customType({
-      from: a.string(),
-      to: a.string(),
-      groups: a.integer(),
-      people: a.integer(),
-      level: a.enum(["quiet", "busy", "packed"]),
-    }),
-    CrowdPulse: a.customType({
-      venueLabel: a.string(),
-      enoughData: a.boolean(),
-      slots: a.ref("CrowdSlot").array(),
-      advice: a.string(),
-      updatedAt: a.datetime(),
-    }),
-    ShareView: a.customType({
-      name: a.string(),
-      status: a.string(),
-      lastLocation: a.ref("LatLng"),
-      cab: a.ref("CabInfo"),
-      buddyName: a.string(),
-      buddyPhone: a.string(),
-      updatedAt: a.datetime(),
-      active: a.boolean(),
-    }),
+```sql
+create table profiles (            -- one row per user; private to its owner
+  id text primary key default auth.uid() references auth."user"(id) on delete cascade,
+  name text, email text, phone text,
+  home_label text, home_lat double precision, home_lng double precision,
+  emergency_name text, emergency_phone text,
+  consent_location boolean not null default false,
+  consent_emergency boolean not null default false,
+  safety_mode boolean not null default false,
+  created_at timestamptz not null default now()
+);
 
-    // ---------- models ----------
-    Profile: a
-      .model({
-        // id = Cognito sub; private to its owner (safetyMode never leaves this model)
-        name: a.string(),
-        email: a.email(),
-        phone: a.phone(),
-        home: a.ref("Place"),
-        emergencyContact: a.ref("EmergencyContact"),
-        consentLocation: a.boolean(),
-        consentEmergencySms: a.boolean(),
-        safetyMode: a.boolean(),
-        owner: a.string(),
-      })
-      .authorization((allow) => [allow.owner().identityClaim("sub")]),
+create table groups (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  venue_label text, venue_lat double precision, venue_lng double precision, venue_station text,
+  venue_area text,                  -- 6-char geohash (~1 km), for the crowd pulse
+  night_date date, night_start timestamptz,
+  created_by text not null,
+  status text not null default 'planning' check (status in ('planning','live','done')),
+  allow_member_invites boolean not null default true,
+  created_at timestamptz not null default now()
+);
+create index on groups (venue_area, night_date);
 
-    Group: a
-      .model({
-        name: a.string().required(),
-        venue: a.ref("Place"),
-        venueArea: a.string(),
-        nightDate: a.date(),
-        nightStart: a.datetime(),
-        createdBy: a.id(),
-        status: a.enum(["planning", "live", "done"]),
-        allowMemberInvites: a.boolean(),
-        viewers: a.string().array(),
-        members: a.hasMany("Member", "groupId"),
-        rides: a.hasMany("Ride", "groupId"),
-        events: a.hasMany("GroupEvent", "groupId"),
-      })
-      .secondaryIndexes((i) => [i("venueArea").sortKeys(["nightDate"])])
-      .authorization((allow) => [
-        allow.ownersDefinedIn("viewers").identityClaim("sub").to(["read"]),
-      ]),
+create table members (
+  group_id uuid not null references groups(id) on delete cascade,
+  user_id text not null,
+  name text,
+  invited_by text, invite_depth int not null default 0,          -- 0 creator, 1 friend, 2 friend of friend
+  role text not null default 'passenger' check (role in ('driver','passenger')), seats int,
+  route jsonb, leave_by timestamptz, expected_home timestamptz, deadline timestamptz,
+  buddy_id text, ride_id uuid,
+  status text not null default 'out' check (status in ('out','on_the_way','late','reached','escalated')),
+  last_lat double precision, last_lng double precision, last_location_at timestamptz,
+  cab jsonb,                        -- { plate, driverName, at }
+  reached_at timestamptz,
+  escalation_step int not null default 0, next_action_at timestamptz,   -- §8.4
+  share_token text,
+  primary key (group_id, user_id)
+);
+create index on members (user_id);
 
-    Member: a
-      .model({
-        // id = `${groupId}#${userId}`
-        groupId: a.id().required(),
-        group: a.belongsTo("Group", "groupId"),
-        userId: a.id().required(),
-        name: a.string(),
-        invitedBy: a.id(),
-        inviteDepth: a.integer(), // 0 creator, 1 friend, 2 friend of friend
-        role: a.enum(["driver", "passenger"]),
-        seats: a.integer(),
-        route: a.json(), // { mode, legs[], durationMin }
-        leaveBy: a.datetime(),
-        expectedHome: a.datetime(),
-        deadline: a.datetime(),
-        buddyId: a.id(),
-        rideId: a.id(),
-        status: a.enum(["out", "on_the_way", "late", "reached", "escalated"]),
-        lastLocation: a.ref("LatLng"),
-        lastLocationAt: a.datetime(),
-        cab: a.ref("CabInfo"),
-        reachedAt: a.datetime(),
-        scheduleName: a.string(),
-        executionArn: a.string(),
-        shareToken: a.string(),
-        viewers: a.string().array(),
-      })
-      .secondaryIndexes((i) => [i("userId")])
-      .authorization((allow) => [
-        allow.ownersDefinedIn("viewers").identityClaim("sub").to(["read"]),
-      ]),
+create table rides (
+  id uuid primary key default gen_random_uuid(),
+  group_id uuid not null references groups(id) on delete cascade,
+  type text check (type in ('car','cab')), driver_id text,
+  passenger_ids text[], drop_order text[], eta_by_member jsonb, fare_per_head numeric
+);
 
-    Ride: a
-      .model({
-        groupId: a.id().required(),
-        group: a.belongsTo("Group", "groupId"),
-        type: a.enum(["car", "cab"]),
-        driverId: a.id(),
-        passengerIds: a.id().array(),
-        dropOrder: a.id().array(),
-        etaByMember: a.json(),
-        farePerHead: a.float(),
-        viewers: a.string().array(),
-      })
-      .authorization((allow) => [
-        allow.ownersDefinedIn("viewers").identityClaim("sub").to(["read"]),
-      ]),
+create table group_events (
+  id bigint generated always as identity primary key,
+  group_id uuid not null references groups(id) on delete cascade,
+  type text not null,               -- nudge, buddy_alert, group_alert, emergency_sms, emergency_call, reached, late, sos, vouch, cab, need_ride, sms_failed
+  member_id text, at timestamptz not null default now(), detail text
+);
 
-    GroupEvent: a
-      .model({
-        groupId: a.id().required(),
-        group: a.belongsTo("Group", "groupId"),
-        type: a.enum([
-          "nudge",
-          "buddy_alert",
-          "group_alert",
-          "emergency_sms",
-          "reached",
-          "late",
-          "sos",
-          "vouch",
-          "cab",
-          "need_ride",
-        ]),
-        memberId: a.id(),
-        at: a.datetime(),
-        detail: a.string(),
-        viewers: a.string().array(),
-      })
-      .authorization((allow) => [
-        allow.ownersDefinedIn("viewers").identityClaim("sub").to(["read"]),
-      ]),
-
-    Invite: a.model({
-      // id = token; functions only
-      groupId: a.id(),
-      inviterId: a.id(),
-      depth: a.integer(),
-      active: a.boolean(),
-    }),
-    Share: a.model({
-      // id = token; functions only
-      groupId: a.id(),
-      userId: a.id(),
-      expiresAt: a.datetime(),
-      active: a.boolean(),
-    }),
-
-    // ---- P1 ops ----   (see §7)
-    // ---- P2 ops ----   (see §7)
-    // ---- planner conversation (P1) ----
-  })
-  .authorization((allow) => [
-    /* allow.resource(fn) for every plan-* and night-* function */
-  ]);
-
-export const data = defineData({
-  schema,
-  authorizationModes: {
-    defaultAuthorizationMode: "userPool",
-    apiKeyAuthorizationMode: { expiresInDays: 30 },
-  }, // API key only for getShare
-});
+create table invites (token text primary key, group_id uuid references groups(id) on delete cascade, inviter_id text, depth int, active boolean default true);
+create table shares  (token text primary key, group_id uuid references groups(id) on delete cascade, user_id text, expires_at timestamptz, active boolean default true);
+create table bedrock_usage (day date primary key, calls int not null default 0, est_usd numeric not null default 0);
 ```
 
-Notes:
+**Access rules (RLS):**
 
-- Clients never write models directly except **Profile** (their own). Everything else is written by functions.
-- `Invite` and `Share` have no client rules — only functions (schema-level `allow.resource`) can touch them. If Amplify refuses a model with no client rule, give it `allow.ownersDefinedIn('viewers').to(['read'])` with `viewers` never set.
-- Emergency contacts, phones and safetyMode live only on Profile; functions read them, members never can.
+- `profiles`: a user can select/insert/update **only their own row**. No one else ever reads a profile through the API — route handlers read phones, emergency contacts and `safety_mode` with `service_role`.
+- `groups`, `members`, `rides`, `group_events`: **select** only if the user has a `members` row in that group — checked via `private.my_group_ids()` (`security definer`), because a policy on `members` that reads `members` recurses. **No client inserts/updates/deletes** — all writes go through route handlers.
+- Every table: RLS enabled, and only the grants above to `authenticated` (nothing to `anon`). `profiles` insert/update are column-level grants.
+- `invites`, `shares`, `bedrock_usage`: no client access at all (RLS on, no grants, no policies).
 
-### Shared TypeScript types (`frontend/src/types.ts`)
+### UI types (`src/lib/types.ts`) — camelCase shapes the UI works with; map from the snake_case columns in `src/lib/backend.ts`
 
 ```ts
 export type LatLng = { lat: number; lng: number };
 export type Place = LatLng & { label: string };
 export type MemberStatus =
-  | "out"
-  | "on_the_way"
-  | "late"
-  | "reached"
-  | "escalated";
+  "out" | "on_the_way" | "late" | "reached" | "escalated";
 
 export interface Profile {
   userId: string;
@@ -427,7 +283,7 @@ export interface Member {
   status: MemberStatus;
   reachedAt?: string;
   lastLocation?: LatLng & { at: string };
-  cab?: { plate: string; driverName?: string; photoKey?: string; at: string };
+  cab?: { plate: string; driverName?: string; at: string };
 }
 
 export interface Group {
@@ -496,56 +352,50 @@ export interface LiveBoard {
 
 ---
 
-## 7. API — GraphQL operations (`client.queries.*`, `client.mutations.*`, `client.models.*`)
+## 7. API — Next.js route handlers (`src/app/api/`)
 
-All need a signed-in user except `getShare` (API key). Functions throw `Error("CODE: message")`; the UI shows the message.
+Every handler (except the public ones) gets the signed-in user from the request, checks they're allowed (member / creator / buddy), does the work with `service_role`, and returns JSON. Errors: `{ "error": { "code", "message" } }` with a 4xx/5xx status.
 
-### Read directly from models (both)
+### Read directly from the browser (as the user, RLS applies)
 
-| Use                  | Call                                                                                             |
-| -------------------- | ------------------------------------------------------------------------------------------------ |
-| My profile           | `client.models.Profile.get({ id: sub })` / `.create` / `.update` (owner only)                    |
-| My groups            | `client.models.Member.listMemberByUserId({ userId: sub })` → then `Group.get`                    |
-| A group with members | `client.models.Group.get({ id }, { selectionSet: [...] })`                                       |
-| Live board           | `client.models.Member.observeQuery({ filter: { groupId: { eq: id } } })` + same for `GroupEvent` |
-| Rides                | `client.models.Ride.list({ filter: { groupId: { eq: id } } })`                                   |
+`profiles` (own row, also insert/update), `groups`, `members`, `rides`, `group_events`. The Live tab polls `members` + latest `group_events` every 5 s.
 
-### P1 ops (`// ---- P1 ops ----`)
+### Plan module (P1)
 
-| Op                             | Args → Returns                                                                                        | Function       |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------- | -------------- |
-| query `searchPlaces`           | `q` → `Place[]` (Location Service, biased to Delhi)                                                   | plan-places    |
-| mutation `createGroup`         | `name, venue: Place, nightStart` → `Group` (creator as member depth 0, creator invite token, viewers) | plan-groups    |
-| query `getMyInvite`            | `groupId` → `String` (my invite link; error if I may not invite)                                      | plan-invites   |
-| query `getInviteInfo`          | `token` → `InviteInfo`                                                                                | plan-invites   |
-| mutation `joinGroup`           | `token` → `Group` (sets invitedBy, inviteDepth, adds me to every `viewers` list in the group)         | plan-invites   |
-| mutation `updateGroupSettings` | `groupId, allowMemberInvites` → `Group` (creator only)                                                | plan-groups    |
-| mutation `removeMember`        | `groupId, userId` → `Boolean` (creator only; deactivates their invite, removes from viewers)          | plan-groups    |
-| mutation `computePlan`         | `groupId` → `Group` (route, leaveBy, expectedHome, deadline, buddyId for every member)                | plan-compute   |
-| query `estimateLeaveBy`        | `venue: Place, homeBy, userIds` → `AWSJSON` (preview, used by the agent)                              | plan-compute   |
-| mutation `setDriving`          | `groupId, driving, seats` → `Member`                                                                  | plan-groups    |
-| mutation `assignRides`         | `groupId` → `Ride[]`                                                                                  | plan-rides     |
-| conversation `planner`         | chat; tools: `searchPlaces`, `estimateLeaveBy`, `getCrowd`                                            | Amplify AI kit |
+| Method | Path                                | Body → Response                                                              |
+| ------ | ----------------------------------- | ---------------------------------------------------------------------------- |
+| GET    | `/api/places?q=`                    | → `Place[]` (Location, else `places_delhi.json`)                             |
+| POST   | `/api/groups`                       | `{name, venue, nightStart}` → group (creator = member depth 0, invite token) |
+| GET    | `/api/groups/[id]/invite`           | → `{link}` (my link; 403 if I may not invite)                                |
+| GET    | `/api/invites/[token]`              | → `InviteInfo`                                                               |
+| POST   | `/api/invites/[token]/join`         | → group (sets invited_by, invite_depth)                                      |
+| PATCH  | `/api/groups/[id]/settings`         | `{allowMemberInvites}` (creator only)                                        |
+| DELETE | `/api/groups/[id]/members/[userId]` | creator only; deactivates their invite                                       |
+| POST   | `/api/groups/[id]/compute`          | fills route, leave_by, expected_home, deadline, buddy_id                     |
+| POST   | `/api/estimate`                     | `{venue, homeBy, userIds}` → per-member leave-by preview                     |
+| PUT    | `/api/groups/[id]/driving`          | `{driving, seats}`                                                           |
+| POST   | `/api/groups/[id]/rides/assign`     | → rides                                                                      |
+| POST   | `/api/planner/chat`                 | `{message, history}` → `{reply, plan?}` (§8.5)                               |
 
-### P2 ops (`// ---- P2 ops ----`)
+### Night module (P2)
 
-| Op                        | Args → Returns                                                                                                                           | Function      |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| mutation `startNight`     | `groupId, demoMinutes?` → `Group` (status `live`; one schedule per member at `deadline`, or at now + demoMinutes staggered in demo mode) | night-control |
-| mutation `markReached`    | `groupId` → `Member` (delete schedule, stop execution, deactivate share)                                                                 | night-actions |
-| mutation `markLate`       | `groupId, minutes` → `Member` (move deadline, recreate schedule, stop execution)                                                         | night-actions |
-| mutation `needRide`       | `groupId` → `Member` (event + SMS to drivers with free seats)                                                                            | night-actions |
-| mutation `sos`            | `groupId, location: LatLng` → `Boolean` (SMS buddy + emergency contact if consented, with share link)                                    | night-actions |
-| mutation `updateLocation` | `groupId, location: LatLng` → `Boolean` (only if consentLocation and not reached)                                                        | night-actions |
-| mutation `vouch`          | `groupId, memberId` → `Member` (buddy "with me": status `on_the_way`, deadline +30)                                                      | night-actions |
-| mutation `setCab`         | `groupId, plate, driverName?, photoKey?` → `Member` (photo uploaded first with `uploadData` to `cab-photos/{entity_id}/…`)               | night-actions |
-| query `getCrowd`          | `groupId` → `CrowdPulse` (members of the group only)                                                                                     | night-crowd   |
-| query `getShare`          | `token` → `ShareView` — **API key, public**                                                                                              | night-share   |
-| mutation `seedDemo`       | — → `Boolean` (loads `seed_group.json` + `seed_venue_groups.json`, adds the caller to the demo group)                                    | night-seed    |
+| Method | Path                              | Body → Response                                                                             |
+| ------ | --------------------------------- | ------------------------------------------------------------------------------------------- |
+| POST   | `/api/groups/[id]/night/start`    | `{demoMinutes?}` → status `live`; demo mode sets deadlines a few minutes ahead (staggered)  |
+| POST   | `/api/groups/[id]/reached`        | status `reached`, stop escalation, deactivate share                                         |
+| POST   | `/api/groups/[id]/late`           | `{minutes}` → move deadline, reset escalation                                               |
+| POST   | `/api/groups/[id]/need-ride`      | event + SMS to drivers with free seats                                                      |
+| POST   | `/api/groups/[id]/sos`            | `{lat, lng}` → SMS buddy + emergency contact (if consented) with share link                 |
+| POST   | `/api/groups/[id]/location`       | `{lat, lng}` (only if consent and not reached)                                              |
+| POST   | `/api/groups/[id]/vouch/[userId]` | buddy "with me": `on_the_way`, deadline +30, reset escalation                               |
+| POST   | `/api/groups/[id]/cab`            | `{plate, driverName?}` → store cab, SMS buddy + emergency contact, turn on location sharing |
+| GET    | `/api/groups/[id]/crowd`          | → `CrowdPulse`                                                                              |
+| GET    | `/api/share/[token]`              | **public** → `ShareView` or 410                                                             |
+| POST   | `/api/cron/tick`                  | header `x-cron-secret: $CRON_SECRET` → runs §8.4 for all live groups                        |
+| POST   | `/api/groups/[id]/tick`           | signed-in member; runs §8.4 for that group only (fallback if the scheduler isn't set up)    |
+| POST   | `/api/dev/seed`                   | only when `DEMO_MODE=true`: loads seed data, adds the caller to the demo group              |
 
-Step Functions calls **night-escalate** with `{ step, groupId, memberId }`; it's not exposed in GraphQL.
-
-**Contract between journeys:** P2 only reads Member fields `deadline`, `buddyId`, `rideId`, `status`, and Group fields. P1 must have filled `deadline` and `buddyId` before "Start the night". Until then P2 tests with `seedDemo`.
+**Contract between modules:** the Night module only needs `deadline`, `buddy_id`, `ride_id`, `status` on members. Until `compute` exists, use `/api/dev/seed`.
 
 ---
 
@@ -577,39 +427,34 @@ For each member:
 - Safety-mode passengers: only placed in a car whose driver is depth ≤ 1 or their own inviter; **never the last drop alone with a driver they're not directly connected to** (reorder drops or move them to another car/cab); in cab pools, only pooled with depth ≤ 1 members.
 - Stretch: replace greedy with OR-Tools.
 
-### 8.4 Escalation (P2, Step Functions)
+### 8.4 Escalation (P2) — one tick per minute
 
-Triggered by the member's EventBridge one-time schedule at `deadline`. Input `{groupId, memberId}`. Each step first reloads the member; if `status == reached` → **end**.
+`/api/cron/tick` selects members of `live` groups whose status isn't `reached`/`escalated` and where either `escalation_step = 0 and deadline <= now()` or `next_action_at <= now()`. For each, it runs the next step, then sets `escalation_step + 1` and `next_action_at`:
 
-1. **Nudge** — in-app event + browser notification + Twilio SMS to the member. Wait 10 min.
-2. **Buddy alert** — Twilio SMS + in-app to buddy. status=`late`. Wait 10 min.
-3. **Group alert** — in-app to all + Twilio SMS to drivers. Wait 15 min.
-4. **Emergency** — only if `consentEmergencySms`: create share token, Twilio SMS to the emergency contact with `/s/<token>` **and a Twilio voice call** reading a short message (`<Say>` TwiML, Hindi/English). status=`escalated`. End.
+1. **Nudge** — event + browser notification (via polling) + Twilio SMS to the member. Next in 10 min.
+2. **Buddy alert** — Twilio SMS + event to buddy. status=`late`. Next in 10 min.
+3. **Group alert** — event for all + Twilio SMS to drivers. Next in 15 min.
+4. **Emergency** — only if `consent_emergency`: create share token, Twilio SMS to the emergency contact with `/s/<token>` **and a Twilio voice call** (`<Say>` TwiML, Hindi then English). status=`escalated`. Done.
 
-If a Twilio request fails (undelivered SMS, unverified number), log a GroupEvent `detail: 'sms_failed'` and carry on — in-app alerts still go out.
+If a Twilio request fails, log a `sms_failed` event and carry on — in-app alerts still show.
+**Safety mode timings:** deadline = expected_home + 10 min (not 15); waits 5 / 5 / 10 min; the emergency SMS includes cab details.
+**Demo mode** (`DEMO_MODE=true`): all waits are 1 minute; `/dev` has a "Tick now" button.
+`late`, `vouch` → new deadline, `escalation_step = 0`, `next_action_at = null`. `reached` → stop, deactivate share token, log event.
+Ticks must be idempotent: update the row with a condition on the old `escalation_step` so a double tick can't send twice.
 
-**Safety mode timings:** deadline = expectedHome + 10 min (not 15); waits are 5 / 5 / 10 min; the emergency SMS includes cab details if recorded.
+**Scheduler setup (console, once, ~10 min):**
 
-`late +20` and `vouch` → stop the running execution, update deadline, recreate the schedule.
-`reached` → delete schedule, stop execution, set share token inactive, log event.
+1. Lambda → Create function `afterparty-tick`, Node.js 22.x. Paste `scripts/tick-lambda.mjs` (≈10 lines: `fetch(process.env.TICK_URL, { method: 'POST', headers: { 'x-cron-secret': process.env.CRON_SECRET } })`). Env vars `TICK_URL` (`https://<production or preview URL>/api/cron/tick`), `CRON_SECRET`.
+2. EventBridge → Scheduler → Create schedule: `rate(1 minute)`, target **Lambda Invoke** → `afterparty-tick`, let it create a new role.
+3. If Lambda or Scheduler can't be created: the Live tab calls `/api/groups/[id]/tick` every 30 s while any member has it open — good enough for the demo.
 
-### 8.5 Agent (P1, Amplify AI kit `a.conversation` + Bedrock)
+### 8.5 Planner agent (P1, Bedrock from a route handler)
 
-Model: the **cheapest small model** the Amplify AI kit supports that runs **in ap-south-1** (chosen after the console test, §12). System prompt: plans NYE nights for a friend group in Delhi, always planning backwards from everyone getting home safely; never suggests anyone drive after drinking; returns a `PlanDraft` via the `draft_plan` tool.
-Tools (as `a.ai.dataTool` pointing at our queries): `searchPlaces`, `estimateLeaveBy`, `getCrowd`.
-The agent ends by writing a plan card (group name, venue, night start, home-by time, notes) in its reply; the Planner page shows **Approve** → calls `createGroup`, then shows the invite link.
-**Bedrock budget — hard cap $50 for the whole hackathon:**
-
-- Only the Planner chat uses Bedrock. Nothing else calls a model: no escalation, crowd pulse, seeding or tests.
-- `inferenceConfiguration`: `maxTokens: 600`, `temperature: 0.3`; short system prompt; tools return compact JSON.
-- Limit **8 messages per conversation** and **3 conversations per user per day**; after that the Planner switches to the form below.
-- A **usage counter** (DynamoDB item `BedrockUsage`, updated by a guard function) stops all agent calls once estimated spend reaches **$40**, leaving a margin under $50.
-- Develop the Planner UI against a stubbed reply; call the real model only for end-to-end checks and the video.
-- Check Settings → Billing → Cost by project daily.
-
-If Bedrock is blocked or the cap is hit: the Planner page becomes a form (venue search + time + home-by) that calls the same `estimateLeaveBy` and `createGroup`; mention the agent as future work.
-
-The night-time "agent" behaviour is the escalation workflow (8.4) — no chat during the night; users only see one-tap buttons. The agent may also call `getCrowd` to suggest a departure slot that avoids the rush.
+Model: **Amazon Nova Lite, in-Region in Sydney** (`amazon.nova-lite-v1:0`, region `ap-southeast-2`; never an `apac.`/`global.` profile — cross-Region inference is blocked on the Free plan). The console Workbench returned _Operation not allowed_ on Dec 18; test with one call from the deployed app at build step 11. If it fails (no credentials on the app's server, or blocked) → form fallback.
+**One call per message:** `/api/planner/chat` sends the user's message + short history; the model returns **only JSON** `{ venueQuery, nightStart, homeBy, budgetPerHead, notes, reply }`. The server then runs `places` + `estimate` itself and returns a plan card. No multi-step tool loops.
+System prompt: plans NYE nights for a friend group in Delhi backwards from everyone getting home safely; never suggests anyone drive after drinking; never suggests a safety-mode member travel alone.
+**Budget — hard cap $50:** only the planner calls a model; `maxTokens 500`, `temperature 0.3`; max 8 messages per chat and 3 chats per user per day; `bedrock_usage` stops all calls at an estimated **$40**; build the UI against a stubbed reply, use the real model only for end-to-end checks and the video; check Settings → Billing daily.
+Fallback: the Planner page is a form (venue search + time + home-by) calling `/api/estimate` and `POST /api/groups`.
 
 ### 8.6 Friends-of-friends invites (P1)
 
@@ -622,7 +467,7 @@ The night-time "agent" behaviour is the escalation workflow (8.4) — no chat du
 ### 8.7 Venue crowd pulse (P2)
 
 - Each group's venue is reduced to `venueArea` (6-char geohash ≈ 1 km) — exact venue and identities are never shared.
-- `getCrowd`: query the Group index `venueArea` + `nightDate`, read every group's members' `leaveBy`, count groups and people per 15-min slot from 22:00 to 03:00.
+- `/api/groups/[id]/crowd`: find groups with the same `venue_area` + `night_date`, read their members' `leave_by`, count groups and people per 15-min slot from 22:00 to 03:00.
 - **Privacy rules:** return `enoughData: false` if fewer than 3 groups are in the area; slots with 1–2 groups show as `quiet` with no numbers; never return group names, member names or exact locations.
 - Level: `quiet` < 30 people, `busy` 30–80, `packed` > 80 (tune with seed data).
 - Advice: if the member's own leaveBy falls in a `packed` slot, suggest the nearest earlier non-packed slot that still catches their route ("Leave by 12:10 to beat the rush"), or "wait 20 min" if a later slot is quiet and their last metro allows it.
@@ -662,58 +507,60 @@ Rules: safetyMode is never shown to other members as a label — the group only 
 
 Group "NYE @ Hauz Khas", venue Hauz Khas Village, night start 2026-12-31T20:00+05:30. 8 members with homes spread across Delhi (Dwarka, Rajouri Garden, Lajpat Nagar, Saket, Noida Sec 18, Rohini, Mayur Vihar, Gurugram Cyber City). 2 drivers with 3 seats each. Phones = our 2 verified numbers + placeholders.
 **Riya** (safety mode on, home in Dwarka, invited directly by the creator) is the demo hero: she takes a cab alone after a driver drops out, records the cab, misses her deadline, and the escalation reaches her buddy and her mother before she taps Reached.
-**Demo mode:** `startNight(groupId, demoMinutes)` sets each deadline to a few minutes from now (staggered) so the whole night can be recorded in one go. Load demo data from the hidden `/dev` page (`seedDemo`).
+**Demo mode:** `POST /api/groups/[id]/night/start` with `demoMinutes` sets each deadline a few minutes ahead (staggered), and `DEMO_MODE=true` makes escalation waits 1 minute, so the whole night can be recorded in one go. Load demo data from the hidden `/dev` page (`/api/dev/seed`).
 
 ---
 
 ## 11. Known risks
 
-| Risk                                                                                            | Handling                                                                                                                                                                                                                                                                                                             |
-| ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| SMS to Indian numbers needs DLT sender registration; Twilio trial only reaches verified numbers | Verify our demo phones in Twilio (max 5). Send one test SMS to an Indian number first; if SMS isn't delivered, use the Twilio voice call + in-app alerts. Mention DLT in the writeup                                                                                                                                 |
-| Twilio trial notice at the start of calls/SMS                                                   | Fine for a prototype; trim it from the video                                                                                                                                                                                                                                                                         |
-| Mumbai not available on the AWS Free plan (Free plan assigns India to Sydney, no other Regions) | Use an account where `ap-south-1` is selectable (upgraded / advanced features, or an advanced sign-up). Confirm the Region selector shows Mumbai before creating the Amplify app                                                                                                                                     |
-| Bedrock overspend                                                                               | Hard cap and usage guard in §8.5; budget alert in Billing if available                                                                                                                                                                                                                                               |
-| Cognito phone OTP hits the same SMS rule                                                        | Email + password login in v1                                                                                                                                                                                                                                                                                         |
-| Bedrock model access / region                                                                   | Check in the Bedrock console (Mumbai) first; pick a small model the AI kit supports there                                                                                                                                                                                                                            |
-| A service is blocked on the Free plan                                                           | Test each in the console first (§12). Location blocked → hardcoded coordinates and travel times for the demo homes. Bedrock blocked → planner form instead of chat. Scheduler/Step Functions blocked → the Live tab checks deadlines in the browser while it's open and calls a `runEscalationStep` mutation instead |
-| Slow backend iteration (push → 5–10 min deploy)                                                 | Batch backend changes, build UI locally against your branch backend, test logic in plain TS unit tests before pushing                                                                                                                                                                                                |
-| CDK circular dependency between functions and the custom stacks                                 | Put functions that use data in `resourceGroupName: 'data'`; keep night CDK in its own `backend.createStack('night')`                                                                                                                                                                                                 |
-| Two people editing `data/resource.ts` / `backend.ts`                                            | Freeze models + backend.ts at setup; only edit your marked section or your own `custom-resources.ts`                                                                                                                                                                                                                 |
-| Location privacy                                                                                | Shared only with consent, only until reached, share tokens expire                                                                                                                                                                                                                                                    |
-| Crowd pulse revealing who is where                                                              | Area-level geohash, counts only, minimum 3 groups, no names                                                                                                                                                                                                                                                          |
-| Friends-of-friends chain growing too far                                                        | Max 2 hops, creator can switch off member invites and remove members                                                                                                                                                                                                                                                 |
-| Safety mode outing someone or implying gender                                                   | Opt-in switch, private, no gender field; group only sees ride/buddy outcomes                                                                                                                                                                                                                                         |
-| App giving false reassurance                                                                    | Every screen keeps SOS → 112; writeup states AfterParty supports, never replaces, emergency services                                                                                                                                                                                                                 |
+| Risk                                                                                            | Handling                                                                                                                                                                             |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| SMS to Indian numbers needs DLT sender registration; Twilio trial only reaches verified numbers | Verify our demo phones in Twilio (max 5). Send one test SMS to an Indian number first; if SMS isn't delivered, use the Twilio voice call + in-app alerts. Mention DLT in the writeup |
+| Twilio trial notice at the start of calls/SMS                                                   | Fine for a prototype; trim it from the video                                                                                                                                         |
+| Region                                                                                          | Decided: Sydney. Mumbai would need upgrading kodes's account (card, no spend limit, irreversible)                                                                                    |
+| Bedrock overspend                                                                               | Hard cap and usage guard in §8.5; budget alert in Billing if available                                                                                                               |
+| SMS-based login hits the same SMS rule                                                          | Email + password login in v1                                                                                                                                                         |
+| New Amplify is very new; docs may differ from this spec                                         | Claude Code reads the §3 doc pages first; docs win; update the spec. Checked Dec 18: no backend from git push alone, no secret key, `auth.uid()` is text, adapter build command      |
+| No local backend without the CLI                                                                | Test anything that touches the backend on the `dev` preview deployment                                                                                                               |
+| Browsers can block the backend's third-party cookie                                             | Deployed app uses token mode with `sessionStore: 'cookie'` on the app's own host; test sign-in on preview, not just locally                                                         |
+| App's IAM role may not be allowed to call Location / Bedrock (backend access always works)      | Places fallback file; planner form fallback                                                                                                                                          |
+| Free plan pauses an idle backend after 7 days                                                   | Open the app (or resume in the console) before judges look                                                                                                                           |
+| Scheduler/Lambda not available                                                                  | Live tab triggers `/api/groups/[id]/tick` every 30 s while open                                                                                                                      |
+| One developer, big scope, 2.5 days                                                              | Build in the priority order of §12; cut from the bottom of the list, never the core safety loop                                                                                      |
+| rubberducky can't reach kodes's AWS account when needed                                         | Invite rubberducky as a team member first thing; kodes stays reachable for owner-only steps                                                                                          |
+| Location privacy                                                                                | Shared only with consent, only until reached, share tokens expire                                                                                                                    |
+| Crowd pulse revealing who is where                                                              | Area-level geohash, counts only, minimum 3 groups, no names                                                                                                                          |
+| Friends-of-friends chain growing too far                                                        | Max 2 hops, creator can switch off member invites and remove members                                                                                                                 |
+| Safety mode outing someone or implying gender                                                   | Opt-in switch, private, no gender field; group only sees ride/buddy outcomes                                                                                                         |
+| App giving false reassurance                                                                    | Every screen keeps SOS → 112; writeup states AfterParty supports, never replaces, emergency services                                                                                 |
 
 ---
 
 ## 12. Checkpoints
 
-### Step 0 — account + service check (both, console only, ~15 min)
+### Step 0 — account + service check (~20 min, today)
 
-Region **Mumbai (ap-south-1)**:
+- [ ] **kodes**: Settings → Team → invite rubberducky; rubberducky accepts and can open kodes's console
+- [x] **Region**: Mumbai isn't available on the Free plan → **Sydney** chosen
+- [x] **Amplify**: app `afterparty` created from the GitHub repo (new Amplify, Sydney)
+- [ ] **Twilio** (rubberducky's account): trial created, demo phones verified, one test SMS + one test call to an Indian number
+- [ ] **Bedrock**: console Workbench said _Operation not allowed_ → re-test from the app at step 11
+- [x] **Location Service** console opens
+- [x] **EventBridge Scheduler** console opens (Step Functions no longer needed)
+      Anything blocked → use the fallback in §11.
 
-- [ ] **Region**: the console's Region selector lets you pick Mumbai. If it doesn't, stop and fix the account first (§11)
-- [ ] **Amplify**: Create app from the GitHub repo works
-- [ ] **Twilio**: create a trial account, verify our demo phones, send one test SMS and make one test call to an Indian number from the Twilio console
-- [ ] **Bedrock**: model access / playground chat works; note which models are available
-- [ ] **Location Service**: create a place index, search "Hauz Khas Village, New Delhi"
-- [ ] **Step Functions** + **EventBridge Scheduler**: consoles open and allow creating a resource
-      Anything blocked → use the fallback in §11 and tell the other person.
+### Build order (one developer + Claude Code) — top to bottom; if time runs out, cut from the bottom
 
-### Tonight (Dec 17)
+**Dec 18 (today)**
 
-- [ ] **Both** — repo restructured to Amplify layout (§4), `auth` + `data` models frozen, Amplify app connected with `main`, `dev-p1`, `dev-p2`; first deploy green; `amplify_outputs.json` downloaded; routes + tab shell running locally
-- [ ] **P1** — Profile page (direct model), `searchPlaces`, `createGroup`, invites (`getMyInvite`, `getInviteInfo`, `joinGroup`)
-- [ ] **P2** — `seedDemo`, Live tab with `observeQuery`, `markReached` / `markLate`, one escalation step sending a Twilio SMS
+1. [ ] Skeleton on the new Amplify: Next.js (pages carried over from the Vite skeleton), Gen 2 files removed, `amplify.jsonc` + backend on, first migration (§6), sign-up/sign-in working on the deployed `main` and `dev`
+2. [ ] Profile page (incl. safety mode, emergency contact) + `/api/places`
+3. [ ] Create group, invites, join (friends-of-friends depth rules)
+4. [ ] `/api/dev/seed` + Live tab (5 s polling) + reached / late
+5. [ ] Escalation: night/start → tick (§8.4) → **Twilio SMS**; console Lambda + Scheduler; demo mode
 
-### Dec 18
+**Dec 19** 6. [ ] `compute`: leave-by times + buddy pairing incl. safety-mode rules + women's-coach hint 7. [ ] Emergency share page + SOS + emergency **voice call** 8. [ ] "I'm in a cab" (plate + driver; photo only if time), vouch, need-a-ride, fake call, morning summary 9. [ ] Crowd pulse + CrowdCard (with seed venue groups) 10. [ ] Rides (sober drivers + cab pools, safety-mode constraints) 11. [ ] Planner chat (Bedrock, within the §8.5 cap) — form fallback first, chat on top
 
-- [ ] **P1** — `computePlan` (leave-by + buddies), rides, safety-mode constraints, women's-coach hint, planner agent
-- [ ] **P2** — full escalation (Scheduler → Step Functions → Twilio SMS + emergency call), share page, SOS, vouch, cab, fake call, crowd pulse + CrowdCard, morning summary
-- [ ] **Both** — merge to `main`, full night test on both phones in demo mode
+**Dec 20** 12. [ ] Merge to `main`, full Riya scenario on two phones (rubberducky + kodes) in demo mode 13. [ ] UI/UX polish, writeup (incl. future work + DLT note), demo video < 3 min; submit before midnight
 
-### Dec 19–20
-
-UI/UX polish, writeup, demo video (<3 min). Submit before Dec 20 midnight.
+**Cut order if behind:** 11 Planner chat → form only; 10 Rides → simple "who's driving" list; 9 Crowd pulse → static mock from seed data. Never cut 4, 5, 7 — they are the women's-safety story.

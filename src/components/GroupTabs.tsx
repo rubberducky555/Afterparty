@@ -1,5 +1,6 @@
+"use client";
+
 import { useState } from "react";
-import { useParams } from "react-router-dom";
 import LiveTab from "./LiveTab";
 import PlanTab from "./PlanTab";
 import RidesTab from "./RidesTab";
@@ -7,8 +8,7 @@ import RidesTab from "./RidesTab";
 const TABS = ["Plan", "Rides", "Live"] as const;
 type Tab = (typeof TABS)[number];
 
-export default function GroupPage() {
-  const { groupId = "" } = useParams();
+export default function GroupTabs({ groupId }: { groupId: string }) {
   const [tab, setTab] = useState<Tab>("Plan");
 
   return (
