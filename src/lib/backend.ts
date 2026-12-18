@@ -5,7 +5,7 @@
 //  - serverBackend()  route handlers only: see ./backend.server.ts (kept in its own file so the AWS
 //                     credential chain never gets bundled into browser code).
 import { createClient } from "@aws-amplifygen3/backend-client-js";
-import type { Profile } from "./types";
+import type { Group, Member, MemberStatus, Profile } from "./types";
 
 type BackendClient = ReturnType<typeof createClient>;
 
@@ -123,4 +123,99 @@ export async function saveMyProfile(p: Profile): Promise<void> {
   if (data && data.length > 0) return;
   const { error: insertError } = await client.from("profiles").insert({ id: p.userId, ...cols });
   if (insertError) throw new Error(insertError.message);
+}
+
+// ---------------------------------------------------------------- groups + members (read via RLS)
+
+/** The `groups` columns (SPEC §6). */
+export interface GroupRow {
+  id: string;
+  name: string;
+  venue_label: string | null;
+  venue_lat: number | null;
+  venue_lng: number | null;
+  venue_station: string | null;
+  venue_area: string | null;
+  night_date: string | null;
+  night_start: string | null;
+  created_by: string;
+  status: "planning" | "live" | "done";
+  allow_member_invites: boolean;
+  created_at: string;
+}
+
+/** The `members` columns (SPEC §6). */
+export interface MemberRow {
+  group_id: string;
+  user_id: string;
+  name: string | null;
+  invited_by: string | null;
+  invite_depth: number;
+  role: "driver" | "passenger";
+  seats: number | null;
+  route: Member["route"] | null;
+  leave_by: string | null;
+  expected_home: string | null;
+  deadline: string | null;
+  buddy_id: string | null;
+  ride_id: string | null;
+  status: MemberStatus;
+  last_lat: number | null;
+  last_lng: number | null;
+  last_location_at: string | null;
+  cab: { plate: string; driverName?: string; at: string } | null;
+  reached_at: string | null;
+  escalation_step: number;
+  next_action_at: string | null;
+  share_token: string | null;
+}
+
+const opt = <T,>(v: T | null): T | undefined => (v === null ? undefined : v);
+
+export function toMember(r: MemberRow): Member {
+  return {
+    userId: r.user_id,
+    name: r.name ?? "",
+    invitedBy: opt(r.invited_by),
+    inviteDepth: Math.min(2, Math.max(0, r.invite_depth)) as 0 | 1 | 2,
+    role: r.role,
+    seats: opt(r.seats),
+    route: opt(r.route),
+    leaveBy: opt(r.leave_by),
+    expectedHome: opt(r.expected_home),
+    deadline: opt(r.deadline),
+    buddyId: opt(r.buddy_id),
+    rideId: opt(r.ride_id),
+    status: r.status,
+    reachedAt: opt(r.reached_at),
+    lastLocation:
+      r.last_lat != null && r.last_lng != null && r.last_location_at
+        ? { lat: r.last_lat, lng: r.last_lng, at: r.last_location_at }
+        : undefined,
+    cab: opt(r.cab),
+  };
+}
+
+export function toGroup(r: GroupRow, members: MemberRow[] = []): Group & { createdBy: string } {
+  return {
+    groupId: r.id,
+    name: r.name,
+    venue: {
+      label: r.venue_label ?? "",
+      lat: r.venue_lat ?? 0,
+      lng: r.venue_lng ?? 0,
+      nearestStation: opt(r.venue_station),
+    },
+    nightStart: r.night_start ?? "",
+    status: r.status,
+    allowMemberInvites: r.allow_member_invites,
+    members: members.map(toMember),
+    createdBy: r.created_by,
+  };
+}
+
+/** The signed-in user's id, or null (browser). */
+export async function myUserId(): Promise<string | null> {
+  const { data } = await backend().auth.getSession();
+  return data?.session?.user?.id ?? null;
 }

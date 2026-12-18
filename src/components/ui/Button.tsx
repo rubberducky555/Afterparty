@@ -10,6 +10,20 @@ const variants: Record<Variant, string> = {
   danger: "bg-danger text-on-primary",
 };
 
+/** Button classes, also for links that look like buttons (`<Link className={buttonClass(...)}>`). */
+export function buttonClass({
+  variant = "primary",
+  block = false,
+  className,
+}: { variant?: Variant; block?: boolean; className?: string } = {}) {
+  return cn(
+    "inline-block rounded-md px-md py-sm text-center font-medium disabled:opacity-50",
+    variants[variant],
+    block && "w-full",
+    className,
+  );
+}
+
 export function Button({
   variant = "primary",
   block = false,
@@ -17,16 +31,5 @@ export function Button({
   type = "button",
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; block?: boolean }) {
-  return (
-    <button
-      type={type}
-      className={cn(
-        "rounded-md px-md py-sm font-medium disabled:opacity-50",
-        variants[variant],
-        block && "w-full",
-        className,
-      )}
-      {...props}
-    />
-  );
+  return <button type={type} className={buttonClass({ variant, block, className })} {...props} />;
 }

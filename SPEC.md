@@ -366,10 +366,10 @@ Every handler (except the public ones) gets the signed-in user from the request,
 | Method | Path                                | Body → Response                                                              |
 | ------ | ----------------------------------- | ---------------------------------------------------------------------------- |
 | GET    | `/api/places?q=`                    | → `{ source: 'location' \| 'fallback', places: Place[] }` (Location, else `places_delhi.json`) |
-| POST   | `/api/groups`                       | `{name, venue, nightStart}` → group (creator = member depth 0, invite token) |
-| GET    | `/api/groups/[id]/invite`           | → `{link}` (my link; 403 if I may not invite)                                |
-| GET    | `/api/invites/[token]`              | → `InviteInfo`                                                               |
-| POST   | `/api/invites/[token]/join`         | → group (sets invited_by, invite_depth)                                      |
+| POST   | `/api/groups`                       | `{name, venue, nightStart}` → `{groupId, inviteToken}` (creator = member depth 0; sets `venue_area` geohash-6 and `night_date` = IST "night of" date; 409 `profile_required` without name + home) |
+| GET    | `/api/groups/[id]/invite`           | → `{token, link}` (my link; 403 if I may not invite)                         |
+| GET    | `/api/invites/[token]`              | → `InviteInfo & {alreadyMember}` (signed-in; 404 unknown, 410 turned off)    |
+| POST   | `/api/invites/[token]/join`         | → `{groupId}` (sets invited_by, invite_depth = inviter's + 1; re-checks §8.6 rules; 409 `profile_required`) |
 | PATCH  | `/api/groups/[id]/settings`         | `{allowMemberInvites}` (creator only)                                        |
 | DELETE | `/api/groups/[id]/members/[userId]` | creator only; deactivates their invite                                       |
 | POST   | `/api/groups/[id]/compute`          | fills route, leave_by, expected_home, deadline, buddy_id                     |
@@ -460,7 +460,8 @@ Fallback: the Planner page is a form (venue search + time + home-by) calling `/a
 ### 8.6 Friends-of-friends invites (P1)
 
 - Group creator (depth 0) and directly invited friends (depth 1) each get their own invite link. Friends of friends (depth 2) **cannot** invite further — caps the chain at 2 hops.
-- Only if the group's `allowMemberInvites` is on (creator can switch it off at any time; that deactivates all non-creator tokens).
+- Only if the group's `allowMemberInvites` is on (creator can switch it off at any time; that deactivates all non-creator tokens). Switching it back on doesn't revive old links — members get a fresh one.
+- `invites.depth` = the depth a joiner gets (inviter's depth + 1).
 - Join page always shows who invited you and through whom.
 - Plan tab shows "invited by" for every member; the creator can remove anyone.
 - A friend of a friend is a full member: gets leave-by, buddy, rides and escalation like everyone else. Buddy pairing (8.2) prefers pairing a depth-2 member with their inviter when routes allow.

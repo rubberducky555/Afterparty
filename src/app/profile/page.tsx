@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { PlaceSearch } from "@/components/PlaceSearch";
 import { Button, Card, Input, Switch } from "@/components/ui";
 import { getMyProfile, saveMyProfile } from "@/lib/backend";
-import type { Place, Profile } from "@/lib/types";
-
-type PlacesResponse = { source: "location" | "fallback"; places: Place[] };
+import { currentNext } from "@/lib/nav";
+import type { Profile } from "@/lib/types";
 
 /** Twilio needs E.164: accept "98765 43210" / "+91 98765-43210", store "+919876543210". */
 function normalizePhone(raw: string): string {
@@ -26,18 +26,11 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
-  // home search
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState<Place[]>([]);
-  const [source, setSource] = useState<PlacesResponse["source"] | null>(null);
-  const [searching, setSearching] = useState(false);
-  const searchAbort = useRef<AbortController | null>(null);
-
   useEffect(() => {
     getMyProfile()
       .then(({ user, profile }) => {
         if (!user) {
-          router.replace("/login");
+          router.replace(`/login?next=${encodeURIComponent(location.pathname + location.search)}`);
           return;
         }
         setProfile(
@@ -59,42 +52,9 @@ export default function ProfilePage() {
       });
   }, [router]);
 
-  // Debounced place search.
-  useEffect(() => {
-    const q = query.trim();
-    if (q.length < 2) {
-      setResults([]);
-      return;
-    }
-    const t = setTimeout(async () => {
-      searchAbort.current?.abort();
-      const ac = new AbortController();
-      searchAbort.current = ac;
-      setSearching(true);
-      try {
-        const res = await fetch(`/api/places?q=${encodeURIComponent(q)}`, { signal: ac.signal });
-        const body = await res.json();
-        if (!res.ok) throw new Error(body?.error?.message ?? `Search failed (${res.status})`);
-        setResults((body as PlacesResponse).places);
-        setSource((body as PlacesResponse).source);
-      } catch (e) {
-        if ((e as Error).name !== "AbortError") setError((e as Error).message);
-      } finally {
-        if (searchAbort.current === ac) setSearching(false);
-      }
-    }, 300);
-    return () => clearTimeout(t);
-  }, [query]);
-
   function update(patch: Partial<Profile>) {
     setProfile((p) => (p ? { ...p, ...patch } : p));
     setSaved(false);
-  }
-
-  function pickHome(place: Place) {
-    update({ home: place });
-    setQuery("");
-    setResults([]);
   }
 
   async function onSave(e: FormEvent) {
@@ -124,6 +84,9 @@ export default function ProfilePage() {
       await saveMyProfile(next);
       setProfile(next);
       setSaved(true);
+      // Came here from an invite or another page: go back there.
+      const back = currentNext();
+      if (back) setTimeout(() => router.push(back), 800);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -156,42 +119,13 @@ export default function ProfilePage() {
           onChange={(e) => update({ phone: e.target.value })}
         />
 
-        <div className="flex flex-col gap-xs">
-          <span className="text-sm font-medium">Home</span>
-          {profile.home && (
-            <Card className="p-sm text-sm">
-              <span className="text-success">✓</span> {profile.home.label}{" "}
-              <span className="text-muted">
-                ({profile.home.lat.toFixed(4)}, {profile.home.lng.toFixed(4)})
-              </span>
-            </Card>
-          )}
-          <Input
-            placeholder={profile.home ? "Search to change your home" : "Search: Dwarka, Saket, Noida Sec 18…"}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          {searching && <p className="text-sm text-muted">Searching…</p>}
-          {results.length > 0 && (
-            <ul className="divide-y divide-border rounded-md border border-border bg-surface">
-              {results.map((p) => (
-                <li key={`${p.label}-${p.lat}-${p.lng}`}>
-                  <button type="button" className="w-full p-sm text-left" onClick={() => pickHome(p)}>
-                    {p.label}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {!searching && query.trim().length >= 2 && results.length === 0 && (
-            <p className="text-sm text-muted">No places found.</p>
-          )}
-          {source && results.length > 0 && (
-            <p className="text-xs text-muted">
-              via {source === "location" ? "Amazon Location" : "offline Delhi list"}
-            </p>
-          )}
-        </div>
+        <PlaceSearch
+          label="Home"
+          value={profile.home}
+          onPick={(home) => update({ home })}
+          placeholder="Search: Dwarka, Saket, Noida Sec 18…"
+          changePlaceholder="Search to change your home"
+        />
 
         <Card className="flex flex-col gap-sm">
           <span className="text-sm font-medium">Emergency contact</span>

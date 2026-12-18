@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { Button, Card, Input, cn } from "@/components/ui";
 import { backend, getMyProfile, needsProfileSetup } from "@/lib/backend";
+import { afterAuthPath, currentNext } from "@/lib/nav";
 
 type Mode = "signIn" | "signUp";
 
@@ -69,9 +70,9 @@ export default function LoginPage() {
         const { error } = await client.auth.signIn.email({ email, password });
         if (error) return setError(describe(error));
       }
-      // No name or home yet → profile setup; otherwise home.
+      // No name or home yet → profile setup first; then ?next= (e.g. an invite) or home.
       const { profile } = await getMyProfile();
-      router.push(needsProfileSetup(profile) ? "/profile" : "/");
+      router.push(afterAuthPath(needsProfileSetup(profile), currentNext()));
     } catch (e) {
       setError((e as Error).message);
     } finally {
