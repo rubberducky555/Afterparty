@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
-import { backend } from "@/lib/backend";
+import { backend, getMyProfile, needsProfileSetup } from "@/lib/backend";
 
 type Mode = "signIn" | "signUp";
 
@@ -64,12 +64,13 @@ export default function LoginPage() {
             .insert({ id: data.user.id, name: name || null, email });
           if (profileError) console.warn("profile insert failed", profileError);
         }
-        router.push("/profile");
       } else {
         const { error } = await client.auth.signIn.email({ email, password });
         if (error) return setError(describe(error));
-        router.push("/");
       }
+      // No name or home yet → profile setup; otherwise home.
+      const { profile } = await getMyProfile();
+      router.push(needsProfileSetup(profile) ? "/profile" : "/");
     } catch (e) {
       setError((e as Error).message);
     } finally {

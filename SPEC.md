@@ -77,7 +77,7 @@ All UI/UX styling. v1 = functional screens with Tailwind defaults.
 | Writes + business logic | **Next.js route handlers** under `src/app/api/` — they check the user, then write with **full access** (`service_role`) via the same SDK. There is **no secret key**: the server client SigV4-signs requests with the environment's IAM role (`awsCredentialsProvider: fromNodeProviderChain()`), in `src/lib/backend.server.ts` |
 | Live board              | Poll every 5 s (no built-in realtime assumed)                                                                                                                                                       |
 | Escalation timer        | **One tick per minute**: EventBridge Scheduler → tiny console-made Lambda → `POST /api/cron/tick` (§8.4). No Step Functions                                                                         |
-| Maps / places           | Amazon Location via AWS SDK from route handlers **if** the app's IAM role is allowed to call it (the role always has backend access, not necessarily Location/Bedrock); fallback `data/places_delhi.json` + straight-line travel estimates                                     |
+| Maps / places           | Amazon Location (Places v2, `SearchText`, Sydney) via AWS SDK from route handlers with the environment's IAM role. The default **scoped** permission mode denies it at runtime (`add-IAM-roles.md`); to use it, console → Settings → environment → Permissions → **Allow full permissions** (role has PowerUserAccess). Otherwise fallback `data/places_delhi.json` + straight-line travel estimates                                     |
 | Transit                 | `data/metro_last_trains.json` (hand-made)                                                                                                                                                           |
 | AI                      | Bedrock **Nova Lite** in Sydney from a route handler, one call per message, hard cap $50 (§8.5); form fallback                                                                                      |
 | SMS + voice             | **Twilio** REST API via `fetch` from route handlers                                                                                                                                                 |
@@ -249,7 +249,7 @@ export interface Profile {
   name: string;
   email: string;
   phone: string;
-  home: Place;
+  home?: Place; // unset until profile setup
   emergencyContact?: { name: string; phone: string };
   consentLocation: boolean;
   consentEmergencySms: boolean;
@@ -365,7 +365,7 @@ Every handler (except the public ones) gets the signed-in user from the request,
 
 | Method | Path                                | Body → Response                                                              |
 | ------ | ----------------------------------- | ---------------------------------------------------------------------------- |
-| GET    | `/api/places?q=`                    | → `Place[]` (Location, else `places_delhi.json`)                             |
+| GET    | `/api/places?q=`                    | → `{ source: 'location' \| 'fallback', places: Place[] }` (Location, else `places_delhi.json`) |
 | POST   | `/api/groups`                       | `{name, venue, nightStart}` → group (creator = member depth 0, invite token) |
 | GET    | `/api/groups/[id]/invite`           | → `{link}` (my link; 403 if I may not invite)                                |
 | GET    | `/api/invites/[token]`              | → `InviteInfo`                                                               |
