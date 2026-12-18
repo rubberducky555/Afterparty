@@ -72,7 +72,7 @@ export default function HomePage() {
   }
 
   return (
-    <main className="mx-auto flex max-w-md flex-col gap-lg p-md">
+    <main className="mx-auto flex max-w-md flex-col gap-space-lg p-space-md">
       <header className="flex items-center justify-between">
         <h1 className="text-xl font-semibold">My groups</h1>
         <Link href="/profile" className="text-sm text-muted underline">
@@ -85,16 +85,16 @@ export default function HomePage() {
       {groups?.length === 0 && <p className="text-muted">No groups yet. Create one below, or open an invite link.</p>}
 
       {groups && groups.length > 0 && (
-        <ul className="flex flex-col gap-sm">
+        <ul className="flex flex-col gap-space-sm">
           {groups.map((g) => {
             const s = STATUS_LABEL[g.status];
             return (
               <li key={g.id}>
                 <Link href={`/g/${g.id}`} className="block">
-                  <Card className="flex flex-col gap-xs">
-                    <div className="flex items-center justify-between gap-sm">
+                  <Card className="flex flex-col gap-space-xs">
+                    <div className="flex items-center justify-between gap-space-sm">
                       <span className="font-semibold">{g.name}</span>
-                      <span className={cn("rounded-full border px-sm py-xs text-xs font-medium", s.className)}>
+                      <span className={cn("rounded-full border px-space-sm py-space-xs text-xs font-medium", s.className)}>
                         {s.text}
                       </span>
                     </div>
@@ -119,7 +119,7 @@ export default function HomePage() {
       </Link>
 
       <Card>
-        <form onSubmit={onCreate} className="flex flex-col gap-md">
+        <form onSubmit={onCreate} className="flex flex-col gap-space-md">
           <h2 className="font-semibold">Create group</h2>
           <Input label="Group name" placeholder="NYE @ Hauz Khas" value={name} onChange={(e) => setName(e.target.value)} />
           <PlaceSearch

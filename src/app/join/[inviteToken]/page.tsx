@@ -50,14 +50,14 @@ export default function JoinPage() {
   }
 
   return (
-    <main className="mx-auto flex max-w-md flex-col gap-md p-md">
+    <main className="mx-auto flex max-w-md flex-col gap-space-md p-space-md">
       <h1 className="text-xl font-semibold">Join group</h1>
 
       {!invite && !error && <p className="text-muted">Loading…</p>}
       {error && <p className="text-danger">{error}</p>}
 
       {invite && (
-        <Card className="flex flex-col gap-sm">
+        <Card className="flex flex-col gap-space-sm">
           <h2 className="text-lg font-semibold">{invite.groupName}</h2>
           <p className="text-sm">
             Invited by <b>{invite.viaName ?? invite.inviterName}</b>

@@ -16,12 +16,12 @@ export function Switch({
   disabled?: boolean;
 }) {
   return (
-    <label className={cn("flex items-start justify-between gap-md py-sm", disabled && "opacity-50")}>
+    <label className={cn("flex items-start justify-between gap-space-md py-space-sm", disabled && "opacity-50")}>
       <span>
         <span className="block">{label}</span>
         {hint && <span className="block text-sm text-muted">{hint}</span>}
       </span>
-      <span className="relative mt-xs inline-flex shrink-0">
+      <span className="relative mt-space-xs inline-flex shrink-0">
         <input
           type="checkbox"
           role="switch"

@@ -94,20 +94,20 @@ export default function ProfilePage() {
     }
   }
 
-  if (loading) return <main className="p-md text-muted">Loading…</main>;
+  if (loading) return <main className="p-space-md text-muted">Loading…</main>;
   if (!profile)
     return (
-      <main className="p-md">
+      <main className="p-space-md">
         <p className="text-danger">{error ?? "Couldn't load your profile."}</p>
       </main>
     );
 
   return (
-    <main className="mx-auto max-w-md p-md">
+    <main className="mx-auto max-w-md p-space-md">
       <h1 className="text-xl font-semibold">Profile setup</h1>
       <p className="text-sm text-muted">{profile.email}</p>
 
-      <form onSubmit={onSave} className="mt-md flex flex-col gap-md">
+      <form onSubmit={onSave} className="mt-space-md flex flex-col gap-space-md">
         <Input label="Name" value={profile.name} onChange={(e) => update({ name: e.target.value })} />
 
         <Input
@@ -127,7 +127,7 @@ export default function ProfilePage() {
           changePlaceholder="Search to change your home"
         />
 
-        <Card className="flex flex-col gap-sm">
+        <Card className="flex flex-col gap-space-sm">
           <span className="text-sm font-medium">Emergency contact</span>
           <Input
             placeholder="Name (e.g. Mummy)"
@@ -171,7 +171,7 @@ export default function ProfilePage() {
         {error && <p className="text-sm text-danger">{error}</p>}
         {saved && <p className="font-semibold text-success">Saved ✓</p>}
 
-        <Button type="submit" block disabled={saving} className="py-md">
+        <Button type="submit" block disabled={saving} className="py-space-md">
           {saving ? "Saving…" : "Save"}
         </Button>
         {saved && (

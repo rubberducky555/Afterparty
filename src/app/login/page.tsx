@@ -86,7 +86,7 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="mx-auto flex max-w-sm flex-col gap-md p-md">
+    <main className="mx-auto flex max-w-sm flex-col gap-space-md p-space-md">
       <h1 className="text-xl font-semibold">Login</h1>
 
       {signedInAs !== null && (
@@ -104,14 +104,14 @@ export default function LoginPage() {
             key={m}
             type="button"
             onClick={() => setMode(m)}
-            className={cn("flex-1 py-sm", mode === m ? "border-b-2 border-primary font-semibold" : "text-muted")}
+            className={cn("flex-1 py-space-sm", mode === m ? "border-b-2 border-primary font-semibold" : "text-muted")}
           >
             {m === "signIn" ? "Sign in" : "Sign up"}
           </button>
         ))}
       </div>
 
-      <form onSubmit={onSubmit} className="flex flex-col gap-sm">
+      <form onSubmit={onSubmit} className="flex flex-col gap-space-sm">
         {mode === "signUp" && (
           <Input placeholder="Name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
         )}

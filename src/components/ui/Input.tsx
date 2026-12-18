@@ -12,7 +12,7 @@ export function Input({
   const field = (
     <input
       className={cn(
-        "w-full rounded-md border border-border bg-background p-sm text-text placeholder:text-muted",
+        "w-full rounded-md border border-border bg-background p-space-sm text-text placeholder:text-muted",
         error ? "border-danger" : null,
         className,
       )}
@@ -22,7 +22,7 @@ export function Input({
   );
   if (!label && !hint && !error) return field;
   return (
-    <label className="flex flex-col gap-xs">
+    <label className="flex flex-col gap-space-xs">
       {label && <span className="text-sm font-medium">{label}</span>}
       {field}
       {hint && <span className="text-sm text-muted">{hint}</span>}

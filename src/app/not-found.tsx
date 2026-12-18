@@ -1,3 +1,3 @@
 export default function NotFound() {
-  return <p className="p-md">Not found</p>;
+  return <p className="p-space-md">Not found</p>;
 }

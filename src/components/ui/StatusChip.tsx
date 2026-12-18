@@ -15,7 +15,7 @@ export function StatusChip({ status, className }: { status: MemberStatus; classN
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full border bg-surface px-sm py-xs text-xs font-medium",
+        "inline-flex items-center rounded-full border bg-surface px-space-sm py-space-xs text-xs font-medium",
         s.className,
         className,
       )}

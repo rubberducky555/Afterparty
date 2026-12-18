@@ -46,7 +46,11 @@
   }
 }
 
-/* Map tokens into Tailwind: bg-surface, text-muted, rounded-md, p-md, gap-sm, … */
+/*
+ * Map tokens into Tailwind: bg-surface, text-muted, rounded-md, p-space-md, gap-space-sm, …
+ * Spacing keys are `space-*` on purpose: bare `--spacing-sm|md|…` would collide with the
+ * container sizes, so max-w-md / w-sm would resolve to a spacing value instead of 28rem / 24rem.
+ */
 @theme inline {
   --color-background: var(--background);
   --color-surface: var(--surface);
@@ -63,11 +67,11 @@
   --radius-md: var(--corner-md);
   --radius-lg: var(--corner-lg);
 
-  --spacing-xs: var(--space-xs);
-  --spacing-sm: var(--space-sm);
-  --spacing-md: var(--space-md);
-  --spacing-lg: var(--space-lg);
-  --spacing-xl: var(--space-xl);
+  --spacing-space-xs: var(--space-xs);
+  --spacing-space-sm: var(--space-sm);
+  --spacing-space-md: var(--space-md);
+  --spacing-space-lg: var(--space-lg);
+  --spacing-space-xl: var(--space-xl);
 }
 
 @layer base {

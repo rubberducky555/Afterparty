@@ -43,10 +43,10 @@ export default function PlanTab({ groupId }: { groupId: string }) {
     load();
   }, [load]);
 
-  if (loading) return <section className="p-md text-muted">Loading…</section>;
-  if (error) return <section className="p-md text-danger">{error}</section>;
+  if (loading) return <section className="p-space-md text-muted">Loading…</section>;
+  if (error) return <section className="p-space-md text-danger">{error}</section>;
   if (!group)
-    return <section className="p-md text-muted">Group not found, or you're not a member of it.</section>;
+    return <section className="p-space-md text-muted">Group not found, or you're not a member of it.</section>;
 
   const isCreator = group.created_by === me;
   const mine = members.find((m) => m.user_id === me);
@@ -116,7 +116,7 @@ export default function PlanTab({ groupId }: { groupId: string }) {
   }
 
   return (
-    <section className="flex flex-col gap-md p-md">
+    <section className="flex flex-col gap-space-md p-space-md">
       <div>
         <h2 className="text-lg font-semibold">{group.name}</h2>
         <p className="text-sm text-muted">
@@ -125,11 +125,11 @@ export default function PlanTab({ groupId }: { groupId: string }) {
         </p>
       </div>
 
-      <Card className="flex flex-col gap-sm">
+      <Card className="flex flex-col gap-space-sm">
         <h3 className="font-semibold">Members ({members.length})</h3>
         <ul className="divide-y divide-border">
           {members.map((m) => (
-            <li key={m.user_id} className="flex items-center justify-between gap-sm py-sm">
+            <li key={m.user_id} className="flex items-center justify-between gap-space-sm py-space-sm">
               <span>
                 <span className="block">
                   {m.name || "—"}
@@ -152,7 +152,7 @@ export default function PlanTab({ groupId }: { groupId: string }) {
         </ul>
       </Card>
 
-      <Card className="flex flex-col gap-sm">
+      <Card className="flex flex-col gap-space-sm">
         <h3 className="font-semibold">Invite friends</h3>
         {cannotInvite ? (
           <p className="text-sm text-muted">{cannotInvite}</p>

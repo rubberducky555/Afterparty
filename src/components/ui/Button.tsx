@@ -17,7 +17,7 @@ export function buttonClass({
   className,
 }: { variant?: Variant; block?: boolean; className?: string } = {}) {
   return cn(
-    "inline-block rounded-md px-md py-sm text-center font-medium disabled:opacity-50",
+    "inline-block rounded-md px-space-md py-space-sm text-center font-medium disabled:opacity-50",
     variants[variant],
     block && "w-full",
     className,
