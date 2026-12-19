@@ -2,11 +2,10 @@
 import "server-only";
 import type { serverBackend } from "./backend.server";
 
-/** Add a row to the group's feed. A failure is only logged: the action itself has already worked. */
-export async function logEvent(
-  db: ReturnType<typeof serverBackend>,
-  event: { group_id: string; type: string; member_id: string; detail?: string },
-): Promise<void> {
+type NewEvent = { group_id: string; type: string; member_id: string; detail?: string };
+
+/** Add to the group's feed. A failure is only logged: the action itself has already worked. */
+export async function logEvent(db: ReturnType<typeof serverBackend>, event: NewEvent | NewEvent[]): Promise<void> {
   const { error } = await db.from("group_events").insert(event);
-  if (error) console.error(`group_events insert failed (${event.type}): ${error.message}`);
+  if (error) console.error(`group_events insert failed: ${error.message}`);
 }

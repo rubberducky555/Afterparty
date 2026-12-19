@@ -226,6 +226,7 @@ create table group_events (
 
 create table invites (token text primary key, group_id uuid references groups(id) on delete cascade, inviter_id text, depth int, active boolean default true);
 create table shares  (token text primary key, group_id uuid references groups(id) on delete cascade, user_id text, expires_at timestamptz, active boolean default true);
+create table demo_profiles (id text primary key, /* same columns as profiles */ held_by text); -- demo group's fake members ('demo-<seat>'); held_by = real account in that seat
 create table bedrock_usage (day date primary key, calls int not null default 0, est_usd numeric not null default 0);
 ```
 
@@ -234,7 +235,7 @@ create table bedrock_usage (day date primary key, calls int not null default 0, 
 - `profiles`: a user can select/insert/update **only their own row**. No one else ever reads a profile through the API — route handlers read phones, emergency contacts and `safety_mode` with `service_role`.
 - `groups`, `members`, `rides`, `group_events`: **select** only if the user has a `members` row in that group — checked via `private.my_group_ids()` (`security definer`), because a policy on `members` that reads `members` recurses. **No client inserts/updates/deletes** — all writes go through route handlers.
 - Every table: RLS enabled, and only the grants above to `authenticated` (nothing to `anon`). `profiles` insert/update are column-level grants.
-- `invites`, `shares`, `bedrock_usage`: no client access at all (RLS on, no grants, no policies).
+- `invites`, `shares`, `bedrock_usage`, `demo_profiles`: no client access at all (RLS on, no grants, no policies).
 
 ### UI types (`src/lib/types.ts`) — camelCase shapes the UI works with; map from the snake_case columns in `src/lib/backend.ts`
 
@@ -394,8 +395,9 @@ Every handler (except the public ones) gets the signed-in user from the request,
 | GET    | `/api/share/[token]`              | **public** → `ShareView` or 410                                                             |
 | POST   | `/api/cron/tick`                  | header `x-cron-secret: $CRON_SECRET` → runs §8.4 for all live groups                        |
 | POST   | `/api/groups/[id]/tick`           | signed-in member; runs §8.4 for that group only (fallback if the scheduler isn't set up)    |
-| POST   | `/api/dev/seed`                   | only when `DEMO_MODE=true`: creates or resets the demo group, adds the caller → `{groupId}`; otherwise 404 |
-| GET    | `/api/dev/status`                 | **public** → `{demoMode}`: whether the running server sees `DEMO_MODE=true`                 |
+| POST   | `/api/dev/seed`                   | `{seat}` → `{groupId}`: only when `DEMO_MODE=true`, else 404. Creates or resets the demo group (status `planning`) and puts the caller in that seat (§10); 409 `profile_required` |
+| POST   | `/api/dev/reach-fakes`            | → `{reached}`: only when `DEMO_MODE=true`, demo group members only. Checks in every fake member |
+| GET    | `/api/dev/status`                 | **public** → `{demoMode, seats}`: whether the running server sees `DEMO_MODE=true` (`seats` empty if not) |
 
 **Contract between modules:** the Night module only needs `deadline`, `buddy_id`, `ride_id`, `status` on members. Until `compute` exists, use `/api/dev/seed`.
 
@@ -508,9 +510,10 @@ Rules: safetyMode is never shown to other members as a label — the group only 
 
 ## 10. Demo data (`data/seed_group.json`)
 
-Group "NYE @ Hauz Khas", venue Hauz Khas Village, night start 2026-12-31T20:00+05:30. 8 members with homes spread across Delhi (Dwarka, Rajouri Garden, Lajpat Nagar, Saket, Noida Sec 18, Rohini, Mayur Vihar, Gurugram Cyber City). 2 drivers with 3 seats each. Phones = our 2 verified numbers + placeholders.
+Group "NYE @ Hauz Khas", venue Hauz Khas Village, night start 2026-12-31T20:00+05:30. 8 members with homes spread across Delhi (Dwarka, Rajouri Garden, Lajpat Nagar, Saket, Noida Sec 18, Rohini, Mayur Vihar, Gurugram Cyber City). 2 drivers with 3 seats each. Fake members have no phone numbers; our 2 verified numbers belong to the real accounts that take over seats.
 **Riya** (safety mode on, home in Dwarka, invited directly by the creator) is the demo hero: she takes a cab alone after a driver drops out, records the cab, misses her deadline, and the escalation reaches her buddy and her mother before she taps Reached.
 **Demo mode:** `POST /api/groups/[id]/night/start` with `demoMinutes` sets each deadline a few minutes ahead (staggered), and `DEMO_MODE=true` makes escalation waits 1 minute, so the whole night can be recorded in one go. Load demo data from the hidden `/dev` page (`/api/dev/seed`).
+**Seats:** "Load demo data as…" puts the signed-in account in one of the 8 seats (default Riya; Aman = her buddy and the group's creator). It takes over that seat's buddy, route, deadline, role and invite depth, under its own name and with its own profile (phone, safety mode, emergency contact). Loading resets the group; other accounts keep their seats, but an account whose seat is taken, or that joined without a seat, leaves the group.
 
 ---
 
@@ -583,7 +586,7 @@ Steps 1–3 of §12 are built, merged into `main` and **tested live**: login, pr
 | 1. Skeleton | Next.js App Router, `amplify.jsonc`, first migration (§6 tables, grants, RLS), email + password sign-up / sign-in / sign-out | `src/app/login/`, `src/lib/backend.ts`, `src/lib/backend.server.ts`, `migrations/` |
 | 2. Profile | `/profile` (home search, emergency contact, consents, Safety mode), `/api/places` with offline fallback, redirect to `/profile` until name + home are set | `src/app/profile/`, `src/app/api/places/`, `data/places_delhi.json`, `src/lib/auth.ts`, `src/lib/types.ts` |
 | 3. Groups | Create group, invite links, join, depth rules (§8.6), home page cards, basic Plan tab (members, invite link, creator switch, remove) | `src/app/api/groups/`, `src/app/api/invites/`, `src/lib/groups.server.ts`, `src/components/PlanTab.tsx` |
-| 4. Live board | `/dev` page, demo group seed / reset, Live tab (5 s polling, countdowns, Reached ✓, Late +20, SOS as a plain `tel:112` link, updates feed, all-home banner) | `data/seed_group.json`, `src/lib/demo.server.ts`, `src/lib/night.server.ts`, `src/app/api/dev/`, `src/app/api/groups/[id]/reached/`, `…/late/`, `src/app/dev/`, `src/components/LiveTab.tsx` |
+| 4. Live board | `/dev` page, demo group seed / reset with seats, "Mark all fake members reached", Live tab (5 s polling, countdowns, Reached ✓, Late +20, SOS as a plain `tel:112` link, updates feed, all-home banner) | `data/seed_group.json`, `src/lib/demo.server.ts`, `src/lib/profiles.server.ts`, `src/lib/night.server.ts`, `migrations/20261219081410_demo_profiles.sql`, `src/app/api/dev/`, `src/app/api/groups/[id]/reached/`, `…/late/`, `src/app/dev/`, `src/components/LiveTab.tsx` |
 | UI base | Neutral design tokens (light + dark) and shared components; the real palette comes later | `src/app/globals.css`, `src/components/ui/`, `src/components/PlaceSearch.tsx` |
 
 Still placeholders: Rides tab, `/plan`, `/s/[token]`. The Plan tab has no leave-by times, buddies, CrowdCard, "Recompute" or "Start the night" yet.
@@ -591,9 +594,10 @@ Still placeholders: Rides tab, `/plan`, `/s/[token]`. The Plan tab has no leave-
 ### Step 4 live test
 
 1. Console → environment variables: `DEMO_MODE` = `true` on the environment being tested, then redeploy. `/dev` should show "DEMO_MODE: on".
-2. Two accounts each press **Load demo data** and open the group: both are in it with 8 demo members. Loading again resets everyone's status and timers, including the other account's.
+2. Both accounts need a finished profile. Account A loads the demo data as **Riya**, then account B as **Aman**. Both are in the group, each is the other's buddy, and there are 8 members in total.
 3. **Late +20** and **Reached ✓** on one account show on the other within about 5 s.
-4. All-home banner: use a normal group where every member is a real account. Demo members can't tap Reached.
+4. All-home banner: **Mark all fake members reached** on `/dev`, then tap Reached on both accounts.
+5. Loading again resets everyone's status and timers, and both accounts keep their seats.
 
 ### Deploy flow
 
@@ -638,8 +642,13 @@ Still placeholders: Rides tab, `/plan`, `/s/[token]`. The Plan tab has no leave-
 
 **Demo group**
 
-- It has a fixed group id, and its members have ids starting with `demo-`. They aren't auth users, so they can't have a `profiles` row (foreign key): their phones, Riya's safety mode and her emergency contact exist only in `data/seed_group.json`. **Step 5 must read them from there for `demo-` ids.** The phones are placeholders; never commit our real numbers.
-- The seed sets the group to `live`, so once the step 5 tick exists it will escalate these members within minutes of loading.
+- It has a fixed group id. Fake members have ids `demo-<seat>` and aren't auth users, so they can't have a `profiles` row (foreign key). Their profiles are in `demo_profiles`.
+- The seed leaves the group in `planning`; `night/start` (step 5) makes it `live`.
+
+**For step 5 (escalation)**
+
+- Read members' phones, emergency contacts, consents and safety mode only with **`getProfile(db, userId)`** in `src/lib/profiles.server.ts`. It handles real and demo members. Never read `seed_group.json`.
+- **If the phone is null, skip the SMS or call and log only the in-app event** (not `sms_failed`). Fake members and their emergency contacts always have null phones. A real account can also have no phone.
 
 **Local work**
 

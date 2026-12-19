@@ -7,31 +7,29 @@
     "nightStart": "2026-12-31T20:00:00+05:30"
   },
   "creator": "aman",
-  "realMembers": { "buddy": "riya", "deadlineInMin": 5 },
   "members": [
     {
-      "key": "riya", "name": "Riya", "phone": "+910000000001",
+      "key": "riya", "name": "Riya",
       "home": { "label": "Dwarka Sector 10", "lat": 28.581, "lng": 77.0573 },
-      "safetyMode": true,
-      "emergencyContact": { "name": "Mummy", "phone": "+910000000101" },
+      "safetyMode": true, "emergencyName": "Sunita (mother)",
       "role": "passenger", "buddy": "aman", "status": "on_the_way", "deadlineInMin": 3,
       "route": { "mode": "cab", "durationMin": 40, "legs": [
         { "mode": "cab", "from": "Hauz Khas Village", "to": "Dwarka Sector 10", "durationMin": 40 }
       ] }
     },
     {
-      "key": "aman", "name": "Aman", "phone": "+910000000002",
+      "key": "aman", "name": "Aman",
       "home": { "label": "Cyber City, Gurugram", "lat": 28.495, "lng": 77.089 },
-      "safetyMode": false,
+      "safetyMode": false, "emergencyName": "Rajesh (father)",
       "role": "driver", "seats": 3, "buddy": "riya", "status": "on_the_way", "deadlineInMin": 4,
       "route": { "mode": "car", "durationMin": 35, "legs": [
         { "mode": "car", "from": "Hauz Khas Village", "to": "Cyber City, Gurugram", "durationMin": 35 }
       ] }
     },
     {
-      "key": "kabir", "name": "Kabir", "phone": "+910000000003",
+      "key": "kabir", "name": "Kabir",
       "home": { "label": "Rajouri Garden", "lat": 28.6415, "lng": 77.1209 },
-      "safetyMode": false,
+      "safetyMode": false, "emergencyName": "Farah (sister)",
       "role": "passenger", "buddy": "ishaan", "status": "on_the_way", "deadlineInMin": 5,
       "route": { "mode": "metro", "durationMin": 55, "legs": [
         { "mode": "walk", "from": "Hauz Khas Village", "to": "Hauz Khas metro", "durationMin": 15 },
@@ -40,36 +38,36 @@
       ] }
     },
     {
-      "key": "meera", "name": "Meera", "phone": "+910000000004",
+      "key": "meera", "name": "Meera",
       "home": { "label": "Lajpat Nagar", "lat": 28.5677, "lng": 77.2433 },
-      "safetyMode": false,
+      "safetyMode": false, "emergencyName": "Lakshmi (mother)",
       "role": "passenger", "buddy": "dev", "status": "out", "deadlineInMin": 6,
       "route": { "mode": "cab", "durationMin": 20, "legs": [
         { "mode": "cab", "from": "Hauz Khas Village", "to": "Lajpat Nagar", "durationMin": 20 }
       ] }
     },
     {
-      "key": "dev", "name": "Dev", "phone": "+910000000005",
+      "key": "dev", "name": "Dev",
       "home": { "label": "Saket", "lat": 28.5245, "lng": 77.2066 },
-      "safetyMode": false,
+      "safetyMode": false, "emergencyName": "Anil (father)",
       "role": "passenger", "buddy": "meera", "status": "out", "deadlineInMin": 7,
       "route": { "mode": "cab", "durationMin": 20, "legs": [
         { "mode": "cab", "from": "Hauz Khas Village", "to": "Saket", "durationMin": 20 }
       ] }
     },
     {
-      "key": "sana", "name": "Sana", "phone": "+910000000006",
+      "key": "sana", "name": "Sana",
       "home": { "label": "Noida Sector 18", "lat": 28.5708, "lng": 77.3261 },
-      "safetyMode": false,
+      "safetyMode": false, "emergencyName": "Imran (brother)",
       "role": "driver", "seats": 3, "buddy": "tara", "status": "out", "deadlineInMin": 8,
       "route": { "mode": "car", "durationMin": 40, "legs": [
         { "mode": "car", "from": "Hauz Khas Village", "to": "Noida Sector 18", "durationMin": 40 }
       ] }
     },
     {
-      "key": "ishaan", "name": "Ishaan", "phone": "+910000000007",
+      "key": "ishaan", "name": "Ishaan",
       "home": { "label": "Rohini Sector 7", "lat": 28.7075, "lng": 77.1138 },
-      "safetyMode": false,
+      "safetyMode": false, "emergencyName": "Neha (sister)",
       "role": "passenger", "buddy": "kabir", "status": "out", "deadlineInMin": 9,
       "route": { "mode": "metro", "durationMin": 75, "legs": [
         { "mode": "walk", "from": "Hauz Khas Village", "to": "Hauz Khas metro", "durationMin": 15 },
@@ -78,9 +76,9 @@
       ] }
     },
     {
-      "key": "tara", "name": "Tara", "phone": "+910000000008",
+      "key": "tara", "name": "Tara",
       "home": { "label": "Mayur Vihar Phase 1", "lat": 28.6044, "lng": 77.2946 },
-      "safetyMode": false,
+      "safetyMode": false, "emergencyName": "Geeta (mother)",
       "role": "passenger", "buddy": "sana", "status": "out", "deadlineInMin": 10,
       "route": { "mode": "cab", "durationMin": 35, "legs": [
         { "mode": "cab", "from": "Hauz Khas Village", "to": "Mayur Vihar Phase 1", "durationMin": 35 }
