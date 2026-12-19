@@ -170,6 +170,16 @@ export interface MemberRow {
   share_token: string | null;
 }
 
+/** The `group_events` columns (SPEC §6). */
+export interface GroupEventRow {
+  id: number;
+  group_id: string;
+  type: string;
+  member_id: string | null;
+  at: string;
+  detail: string | null;
+}
+
 const opt = <T,>(v: T | null): T | undefined => (v === null ? undefined : v);
 
 export function toMember(r: MemberRow): Member {

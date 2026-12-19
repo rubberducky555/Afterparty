@@ -23,3 +23,19 @@ export function formatIst(iso: string): string {
     minute: "2-digit",
   }).format(new Date(iso));
 }
+
+/** "1:52 am" in IST. */
+export function formatTimeIst(iso: string): string {
+  return new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" }).format(
+    new Date(iso),
+  );
+}
+
+/** A length of time as "4:05" or "1:04:05". */
+export function formatDuration(ms: number): string {
+  const s = Math.floor(Math.abs(ms) / 1000);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const h = Math.floor(s / 3600);
+  const m = Math.floor(s / 60) % 60;
+  return h > 0 ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`;
+}

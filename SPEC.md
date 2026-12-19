@@ -383,8 +383,8 @@ Every handler (except the public ones) gets the signed-in user from the request,
 | Method | Path                              | Body → Response                                                                             |
 | ------ | --------------------------------- | ------------------------------------------------------------------------------------------- |
 | POST   | `/api/groups/[id]/night/start`    | `{demoMinutes?}` → status `live`; demo mode sets deadlines a few minutes ahead (staggered)  |
-| POST   | `/api/groups/[id]/reached`        | status `reached`, stop escalation, deactivate share                                         |
-| POST   | `/api/groups/[id]/late`           | `{minutes}` → move deadline, reset escalation                                               |
+| POST   | `/api/groups/[id]/reached`        | → `{status, reachedAt}`: status `reached`, stop escalation, deactivate share; a repeat tap changes nothing |
+| POST   | `/api/groups/[id]/late`           | `{minutes}` (1–120) → `{status, deadline}`: status `late`, deadline = the later of now and the old deadline, + minutes; reset escalation; 409 `already_reached` |
 | POST   | `/api/groups/[id]/need-ride`      | event + SMS to drivers with free seats                                                      |
 | POST   | `/api/groups/[id]/sos`            | `{lat, lng}` → SMS buddy + emergency contact (if consented) with share link                 |
 | POST   | `/api/groups/[id]/location`       | `{lat, lng}` (only if consent and not reached)                                              |
@@ -394,7 +394,8 @@ Every handler (except the public ones) gets the signed-in user from the request,
 | GET    | `/api/share/[token]`              | **public** → `ShareView` or 410                                                             |
 | POST   | `/api/cron/tick`                  | header `x-cron-secret: $CRON_SECRET` → runs §8.4 for all live groups                        |
 | POST   | `/api/groups/[id]/tick`           | signed-in member; runs §8.4 for that group only (fallback if the scheduler isn't set up)    |
-| POST   | `/api/dev/seed`                   | only when `DEMO_MODE=true`: loads seed data, adds the caller to the demo group              |
+| POST   | `/api/dev/seed`                   | only when `DEMO_MODE=true`: creates or resets the demo group, adds the caller → `{groupId}`; otherwise 404 |
+| GET    | `/api/dev/status`                 | **public** → `{demoMode}`: whether the running server sees `DEMO_MODE=true`                 |
 
 **Contract between modules:** the Night module only needs `deadline`, `buddy_id`, `ride_id`, `status` on members. Until `compute` exists, use `/api/dev/seed`.
 
@@ -558,7 +559,7 @@ Group "NYE @ Hauz Khas", venue Hauz Khas Village, night start 2026-12-31T20:00+0
 1. [x] Skeleton on the new Amplify: Next.js (pages carried over from the Vite skeleton), Gen 2 files removed, `amplify.jsonc` + backend on, first migration (§6), sign-up/sign-in working on the deployed `main` and `dev`
 2. [x] Profile page (incl. safety mode, emergency contact) + `/api/places`
 3. [x] Create group, invites, join (friends-of-friends depth rules)
-4. [ ] `/api/dev/seed` + Live tab (5 s polling) + reached / late
+4. [x] `/api/dev/seed` + Live tab (5 s polling) + reached / late
 5. [ ] Escalation: night/start → tick (§8.4) → **Twilio SMS**; console Lambda + Scheduler; demo mode
 
 **Dec 19** 6. [ ] `compute`: leave-by times + buddy pairing incl. safety-mode rules + women's-coach hint 7. [ ] Emergency share page + SOS + emergency **voice call** 8. [ ] "I'm in a cab" (plate + driver; photo only if time), vouch, need-a-ride, fake call, morning summary 9. [ ] Crowd pulse + CrowdCard (with seed venue groups) 10. [ ] Rides (sober drivers + cab pools, safety-mode constraints) 11. [ ] Planner chat (Bedrock, within the §8.5 cap) — form fallback first, chat on top
@@ -575,16 +576,24 @@ _Last updated Dec 19, 2026. Update this section at the end of every step._
 
 ### Done
 
-Steps 1–3 of §12 are built, merged into `main` and **tested live**: login, profile save + reload, and create group / invite / join with two accounts all passed. **Next: step 4** (`/api/dev/seed` + Live tab with 5 s polling + reached / late).
+Steps 1–3 of §12 are built, merged into `main` and **tested live**: login, profile save + reload, and create group / invite / join with two accounts all passed. Step 4 is built on `dev` and passes `npm run build`, but is **not deployed or tested live yet** (checklist below). **Next: step 5** (escalation).
 
 | Step | What exists | Main files |
 | ---- | ----------- | ---------- |
 | 1. Skeleton | Next.js App Router, `amplify.jsonc`, first migration (§6 tables, grants, RLS), email + password sign-up / sign-in / sign-out | `src/app/login/`, `src/lib/backend.ts`, `src/lib/backend.server.ts`, `migrations/` |
 | 2. Profile | `/profile` (home search, emergency contact, consents, Safety mode), `/api/places` with offline fallback, redirect to `/profile` until name + home are set | `src/app/profile/`, `src/app/api/places/`, `data/places_delhi.json`, `src/lib/auth.ts`, `src/lib/types.ts` |
 | 3. Groups | Create group, invite links, join, depth rules (§8.6), home page cards, basic Plan tab (members, invite link, creator switch, remove) | `src/app/api/groups/`, `src/app/api/invites/`, `src/lib/groups.server.ts`, `src/components/PlanTab.tsx` |
+| 4. Live board | `/dev` page, demo group seed / reset, Live tab (5 s polling, countdowns, Reached ✓, Late +20, SOS as a plain `tel:112` link, updates feed, all-home banner) | `data/seed_group.json`, `src/lib/demo.server.ts`, `src/lib/night.server.ts`, `src/app/api/dev/`, `src/app/api/groups/[id]/reached/`, `…/late/`, `src/app/dev/`, `src/components/LiveTab.tsx` |
 | UI base | Neutral design tokens (light + dark) and shared components; the real palette comes later | `src/app/globals.css`, `src/components/ui/`, `src/components/PlaceSearch.tsx` |
 
-Still placeholders: Rides tab, Live tab, `/plan`, `/s/[token]`, `/dev`. The Plan tab has no leave-by times, buddies, CrowdCard, "Recompute" or "Start the night" yet.
+Still placeholders: Rides tab, `/plan`, `/s/[token]`. The Plan tab has no leave-by times, buddies, CrowdCard, "Recompute" or "Start the night" yet.
+
+### Step 4 live test
+
+1. Console → environment variables: `DEMO_MODE` = `true` on the environment being tested, then redeploy. `/dev` should show "DEMO_MODE: on".
+2. Two accounts each press **Load demo data** and open the group: both are in it with 8 demo members. Loading again resets everyone's status and timers, including the other account's.
+3. **Late +20** and **Reached ✓** on one account show on the other within about 5 s.
+4. All-home banner: use a normal group where every member is a real account. Demo members can't tap Reached.
 
 ### Deploy flow
 
@@ -624,6 +633,13 @@ Still placeholders: Rides tab, Live tab, `/plan`, `/s/[token]`, `/dev`. The Plan
 - The default **scoped** permission mode blocks AWS services that have no connected integration. Amazon Location then falls back to the offline list. Bedrock (step 11) needs its Amplify integration or full permissions.
 - A git push never creates a backend; it is turned on once in the console.
 - Don't set your own variables with the names Amplify sets (`AMPLIFY_BACKEND_URL`, `AMPLIFY_APP_URL`, …): the deploy fails.
+
+- **Environment variables:** console variables reach route handlers at runtime through `process.env` (`environment-variables.md`), so no `.env.production` and no `amplify.jsonc` change. They are set per environment and a change needs a **redeploy**.
+
+**Demo group**
+
+- It has a fixed group id, and its members have ids starting with `demo-`. They aren't auth users, so they can't have a `profiles` row (foreign key): their phones, Riya's safety mode and her emergency contact exist only in `data/seed_group.json`. **Step 5 must read them from there for `demo-` ids.** The phones are placeholders; never commit our real numbers.
+- The seed sets the group to `live`, so once the step 5 tick exists it will escalate these members within minutes of loading.
 
 **Local work**
 
