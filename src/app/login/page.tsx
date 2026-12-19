@@ -104,7 +104,7 @@ export default function LoginPage() {
             key={m}
             type="button"
             onClick={() => setMode(m)}
-            className={cn("flex-1 py-space-sm", mode === m ? "border-b-2 border-primary font-semibold" : "text-muted")}
+            className={cn("flex-1 rounded-full py-space-sm text-sm font-semibold", mode === m ? "gold-tab-glow bg-gold text-on-gold" : "text-muted")}
           >
             {m === "signIn" ? "Sign in" : "Sign up"}
           </button>

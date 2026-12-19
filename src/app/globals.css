@@ -1,28 +1,39 @@
 @import "tailwindcss";
 
 /*
- * Design tokens. Neutral placeholder values: the real palette replaces these later.
- * Components use only the token classes mapped in @theme below (see CLAUDE.md).
+ * AfterParty "Midnight Countdown" design tokens (single source of truth).
+ * All semantic text/background pairs verified >= 4.5:1 WCAG AA:
+ *   Snow #F6F7FB on Midnight #0B1026 = 17.57:1 | on Card #141B3A = 15.72:1
+ *   Gold #FFC857 on Midnight #0B1026 = 12.23:1 | Midnight on Gold = 12.23:1
+ *   Cyan #5CE1E6 on Midnight #0B1026 = 11.97:1 | on Card #141B3A = 10.71:1
+ *   Emerald #1FA37A on Midnight #0B1026 = 5.89:1 | on Card #141B3A = 5.27:1
+ *   Midnight #0B1026 on Cranberry #E63462 = 4.51:1
+ *   Danger text #FF6B8F on Card #141B3A = 6.21:1 (companion for small cranberry labels)
  */
 :root {
-  /* colours — light */
-  --background: #ffffff;
-  --surface: #f4f4f5;
-  --text: #18181b;
-  --muted: #71717a;
-  --border: #d4d4d8;
-  --primary: #27272a;
-  --on-primary: #fafafa;
-  --success: #15803d;
-  --warning: #b45309;
-  --danger: #b91c1c;
+  --background: #0b1026;
+  --surface: #141b3a;
+  --border: #2a3366;
+  --text: #f6f7fb;
+  --muted: #a9b4d6;
 
-  /* radius */
-  --corner-sm: 0.25rem;
-  --corner-md: 0.5rem;
-  --corner-lg: 0.75rem;
+  --primary: #e63462;
+  --on-primary: #0b1026;
+  --gold: #ffc857;
+  --on-gold: #0b1026;
+  --success: #1fa37a;
+  --success-text: #3dd6a4;
+  --warning: #ffc857;
+  --info: #5ce1e6;
+  --violet: #8b5cf6;
+  --danger: #e63462;
+  --danger-text: #ff6b8f;
 
-  /* spacing */
+  --corner-sm: 0.5rem;
+  --corner-md: 0.75rem;
+  --corner-lg: 1rem;
+  --corner-2xl: 1rem;
+
   --space-xs: 0.25rem;
   --space-sm: 0.5rem;
   --space-md: 1rem;
@@ -30,38 +41,26 @@
   --space-xl: 2rem;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    /* colours — dark */
-    --background: #09090b;
-    --surface: #18181b;
-    --text: #f4f4f5;
-    --muted: #a1a1aa;
-    --border: #3f3f46;
-    --primary: #e4e4e7;
-    --on-primary: #18181b;
-    --success: #4ade80;
-    --warning: #fbbf24;
-    --danger: #f87171;
-  }
-}
-
-/*
- * Map tokens into Tailwind: bg-surface, text-muted, rounded-md, p-space-md, gap-space-sm, …
- * Spacing keys are `space-*` on purpose: bare `--spacing-sm|md|…` would collide with the
- * container sizes, so max-w-md / w-sm would resolve to a spacing value instead of 28rem / 24rem.
- */
 @theme inline {
   --color-background: var(--background);
   --color-surface: var(--surface);
+  --color-border: var(--border);
   --color-text: var(--text);
   --color-muted: var(--muted);
-  --color-border: var(--border);
   --color-primary: var(--primary);
   --color-on-primary: var(--on-primary);
-  --color-success: var(--success);
+  --color-gold: var(--gold);
+  --color-on-gold: var(--on-gold);
+  --color-success: var(--success-text);
+  --color-success-fill: var(--success);
   --color-warning: var(--warning);
-  --color-danger: var(--danger);
+  --color-info: var(--info);
+  --color-violet: var(--violet);
+  --color-danger: var(--danger-text);
+  --color-danger-fill: var(--danger);
+
+  --font-sans: var(--font-sans), system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-display), Georgia, serif;
 
   --radius-sm: var(--corner-sm);
   --radius-md: var(--corner-md);
@@ -76,16 +75,251 @@
 
 @layer base {
   :root {
-    color-scheme: light dark;
+    color-scheme: dark;
   }
   *,
   ::before,
   ::after {
     border-color: var(--border);
   }
-  body {
+  html {
+    -webkit-text-size-adjust: 100%;
     background: var(--background);
+  }
+  body {
+    background:
+      radial-gradient(ellipse 80% 45% at 50% -10%, rgba(139, 92, 246, 0.22), transparent 65%),
+      radial-gradient(ellipse 60% 35% at 15% 15%, rgba(92, 225, 230, 0.12), transparent 60%),
+      radial-gradient(ellipse 55% 30% at 85% 10%, rgba(230, 52, 98, 0.14), transparent 60%),
+      var(--background);
     color: var(--text);
     min-height: 100dvh;
+    padding-bottom: env(safe-area-inset-bottom);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    overflow-x: hidden;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display), Georgia, serif;
+    letter-spacing: -0.015em;
+  }
+  :focus-visible {
+    outline: 2px solid var(--info);
+    outline-offset: 2px;
+  }
+}
+
+/* Aurora hero backdrop for the midnight countdown header */
+.aurora-hero {
+  background:
+    radial-gradient(ellipse 90% 100% at 10% 0%, rgba(139, 92, 246, 0.38), transparent 65%),
+    radial-gradient(ellipse 80% 90% at 90% 10%, rgba(230, 52, 98, 0.32), transparent 65%),
+    radial-gradient(ellipse 70% 80% at 50% 100%, rgba(92, 225, 230, 0.24), transparent 70%),
+    rgba(20, 27, 58, 0.88);
+  border: 1px solid rgba(255, 200, 87, 0.35);
+}
+
+/* Glass card with subtle thin gold-to-cranberry gradient border */
+.festive-card {
+  position: relative;
+  border-radius: 1rem;
+  background: rgba(20, 27, 58, 0.78);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid transparent;
+  background-clip: padding-box;
+  box-shadow: 0 8px 28px rgba(4, 8, 22, 0.35);
+}
+
+.festive-card::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg, rgba(255, 200, 87, 0.45), rgba(42, 51, 102, 0.55) 48%, rgba(230, 52, 98, 0.42));
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* Minimal crisp card for /s/[token] emergency share view */
+.share-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+}
+
+/* Soft glow for active gold tab */
+.gold-tab-glow {
+  box-shadow: 0 0 18px rgba(255, 200, 87, 0.38);
+}
+
+/* String light twinkle (transform + opacity only) */
+@keyframes light-twinkle {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+.string-dot {
+  animation: light-twinkle 2.8s ease-in-out infinite;
+}
+
+/* Faint corner firework glows */
+.corner-glow-tl {
+  position: fixed;
+  top: -120px;
+  left: -120px;
+  width: 360px;
+  height: 360px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(139, 92, 246, 0.22), rgba(92, 225, 230, 0.08) 45%, transparent 72%);
+  pointer-events: none;
+}
+
+.corner-glow-tr {
+  position: fixed;
+  top: -100px;
+  right: -120px;
+  width: 380px;
+  height: 380px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(230, 52, 98, 0.2), rgba(255, 200, 87, 0.08) 45%, transparent 72%);
+  pointer-events: none;
+}
+
+.corner-glow-br {
+  position: fixed;
+  bottom: -140px;
+  right: -100px;
+  width: 360px;
+  height: 360px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(92, 225, 230, 0.16), rgba(31, 163, 122, 0.08) 45%, transparent 72%);
+  pointer-events: none;
+}
+
+/* Faint twinkling stars */
+@keyframes star-twinkle {
+  0%,
+  100% {
+    opacity: 0.22;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.15);
+  }
+}
+
+.star-dot {
+  position: fixed;
+  border-radius: 9999px;
+  background: var(--gold);
+  pointer-events: none;
+  animation: star-twinkle 4.2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+/* Subtle snowfall (transform + opacity only) */
+@keyframes snow-fall {
+  0% {
+    transform: translate3d(0, -10vh, 0);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.55;
+  }
+  90% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translate3d(18px, 110vh, 0);
+    opacity: 0;
+  }
+}
+
+.snowflake {
+  position: fixed;
+  top: 0;
+  border-radius: 9999px;
+  background: var(--text);
+  pointer-events: none;
+  animation: snow-fall linear infinite;
+  will-change: transform, opacity;
+}
+
+/* Confetti burst when tapping "Reached ✓" */
+@keyframes confetti-pop {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.6) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(var(--tx), var(--ty), 0) scale(1) rotate(var(--rot));
+    opacity: 0;
+  }
+}
+
+.confetti-piece {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  pointer-events: none;
+  animation: confetti-pop 950ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Fireworks burst for the morning "Everyone's home ✓" banner */
+@keyframes firework-ring {
+  0% {
+    transform: scale(0.2);
+    opacity: 0.9;
+  }
+  70% {
+    opacity: 0.5;
+  }
+  100% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
+.firework-burst {
+  position: absolute;
+  width: 64px;
+  height: 64px;
+  border-radius: 9999px;
+  border: 2px dashed var(--gold);
+  pointer-events: none;
+  animation: firework-ring 2.6s ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .string-dot,
+  .star-dot,
+  .snowflake,
+  .confetti-piece,
+  .firework-burst {
+    animation: none !important;
+  }
+  .snowflake,
+  .confetti-piece,
+  .firework-burst {
+    display: none !important;
   }
 }

@@ -6,6 +6,7 @@ import { backend, myUserId, type GroupEventRow, type MemberRow, type RideRow } f
 import { loadPairingConfig } from "@/lib/pairingConfig";
 import { formatInr, splitFareFairly } from "@/lib/rides";
 import { formatIst, formatTimeIst, istLocalToIso } from "@/lib/time";
+import { EmptyRidesIllustration } from "./FestiveEffects";
 import { Button, Card, Input, Select, Switch } from "./ui";
 
 const RIDES_CONFIG = loadPairingConfig().rides;
@@ -200,14 +201,14 @@ export default function RidesTab({ groupId }: { groupId: string }) {
   if (loading) return <section className="p-space-md text-muted">Loading…</section>;
 
   return (
-    <section className="flex flex-col gap-space-md p-space-md">
+    <section className="flex flex-col gap-space-md p-space-md md:grid md:grid-cols-[280px_minmax(0,1fr)] md:items-start md:gap-space-lg md:px-0 md:pt-space-md lg:grid-cols-[290px_minmax(0,1fr)_320px] xl:grid-cols-[310px_minmax(0,1fr)_340px]">
       {loadError && (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="text-sm text-danger md:col-span-full">
           Can&apos;t load rides: {loadError}
         </p>
       )}
 
-      <Card className="flex flex-col gap-space-sm">
+      <Card className="flex min-w-0 flex-col gap-space-sm md:col-start-1 md:row-start-1">
         <h2 className="font-semibold">Need a ride ({activeRequests.length})</h2>
         {activeRequests.length === 0 ? (
           <p className="text-sm text-muted">No open ride requests right now.</p>
@@ -233,7 +234,7 @@ export default function RidesTab({ groupId }: { groupId: string }) {
         {needNote && <p className="text-sm text-muted">{needNote}</p>}
       </Card>
 
-      <Card className="flex flex-col gap-space-sm">
+      <Card className="flex min-w-0 flex-col gap-space-sm md:col-span-2 lg:col-span-1 lg:col-start-3 lg:row-start-1 lg:sticky lg:top-space-md">
         <h2 className="font-semibold">Offer a ride or cab pool</h2>
         <form onSubmit={offerRide} className="flex flex-col gap-space-sm">
           <Select
@@ -298,11 +299,13 @@ export default function RidesTab({ groupId }: { groupId: string }) {
         </form>
       </Card>
 
-      <div className="flex flex-col gap-space-sm">
+      <div className="flex min-w-0 flex-col gap-space-sm md:col-start-2 md:row-start-1">
         <h2 className="font-semibold">Available rides ({rides.length})</h2>
         {rides.length === 0 && (
-          <Card>
-            <p className="text-sm text-muted">No rides offered yet. Start a cab pool or offer a sober-driver car above.</p>
+          <Card className="flex flex-col items-center gap-space-sm text-center">
+            <EmptyRidesIllustration />
+            <p className="font-display text-base font-semibold text-text">No rides yet</p>
+            <p className="text-sm text-muted">Be the first sober driver or start a cab pool above.</p>
           </Card>
         )}
 

@@ -150,35 +150,64 @@ export default function PlanTab({ groupId, onStarted }: { groupId: string; onSta
   }
 
   return (
-    <section className="flex flex-col gap-space-md p-space-md">
-      <div>
-        <h2 className="text-lg font-semibold">{group.name}</h2>
-        <p className="text-sm text-muted">
-          {group.venue_label}
-          {group.venue_station && ` · near ${group.venue_station}`}
-          {group.night_start && ` · ${formatIst(group.night_start)}`}
-        </p>
+    <section className="flex flex-col gap-space-md p-space-md md:grid md:grid-cols-[280px_minmax(0,1fr)] md:items-start md:gap-space-lg md:px-0 md:pt-space-md lg:grid-cols-[290px_minmax(0,1fr)_320px] xl:grid-cols-[310px_minmax(0,1fr)_340px]">
+      <div className="flex min-w-0 flex-col gap-space-md md:col-start-2 md:row-start-1">
+        <div>
+          <h2 className="text-lg font-semibold">{group.name}</h2>
+          <p className="text-sm text-muted">
+            {group.venue_label}
+            {group.venue_station && ` · near ${group.venue_station}`}
+            {group.night_start && ` · ${formatIst(group.night_start)}`}
+          </p>
+        </div>
+
+        {group.status === "planning" && <StartNight groupId={groupId} isCreator={isCreator} onStarted={onStarted} />}
+
+        <Card className="flex flex-col gap-space-sm">
+          <h3 className="font-semibold">Leave-by &amp; buddies</h3>
+          <Input
+            label="Target home by (IST, optional)"
+            type="datetime-local"
+            value={homeByLocal}
+            onChange={(e) => setHomeByLocal(e.target.value)}
+          />
+          <Button variant="secondary" block onClick={recompute} disabled={busy === "compute"}>
+            {busy === "compute" ? "Calculating…" : "Recompute plan"}
+          </Button>
+          {computeNote && <p className="text-sm text-muted">{computeNote}</p>}
+        </Card>
       </div>
 
-      {group.status === "planning" && <StartNight groupId={groupId} isCreator={isCreator} onStarted={onStarted} />}
+      <div className="flex min-w-0 flex-col gap-space-md md:col-span-2 lg:col-span-1 lg:col-start-3 lg:row-start-1 lg:sticky lg:top-space-md">
+        <CrowdCard groupId={groupId} />
 
-      <CrowdCard groupId={groupId} />
+        <Card className="flex flex-col gap-space-sm">
+          <h3 className="font-semibold">Invite friends</h3>
+          {cannotInvite ? (
+            <p className="text-sm text-muted">{cannotInvite}</p>
+          ) : (
+            <>
+              <Button block onClick={copyInvite} disabled={busy === "invite"}>
+                {busy === "invite" ? "…" : "Copy my invite link"}
+              </Button>
+              {copied && <p className="text-sm text-success">Copied ✓</p>}
+              {link && <Input readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label="Invite link" />}
+            </>
+          )}
+          {inviteError && <p className="text-sm text-danger">{inviteError}</p>}
+          {isCreator && (
+            <Switch
+              checked={group.allow_member_invites}
+              disabled={busy === "settings"}
+              onChange={setMemberInvites}
+              label="Members can invite friends"
+              hint="Off: only you can invite, and members' links stop working."
+            />
+          )}
+        </Card>
+      </div>
 
-      <Card className="flex flex-col gap-space-sm">
-        <h3 className="font-semibold">Leave-by &amp; buddies</h3>
-        <Input
-          label="Target home by (IST, optional)"
-          type="datetime-local"
-          value={homeByLocal}
-          onChange={(e) => setHomeByLocal(e.target.value)}
-        />
-        <Button variant="secondary" block onClick={recompute} disabled={busy === "compute"}>
-          {busy === "compute" ? "Calculating…" : "Recompute plan"}
-        </Button>
-        {computeNote && <p className="text-sm text-muted">{computeNote}</p>}
-      </Card>
-
-      <Card className="flex flex-col gap-space-sm">
+      <Card className="flex min-w-0 flex-col gap-space-sm md:col-start-1 md:row-start-1">
         <h3 className="font-semibold">Members ({members.length})</h3>
         <ul className="divide-y divide-border">
           {members.map((m) => {
@@ -187,8 +216,8 @@ export default function PlanTab({ groupId, onStarted }: { groupId: string; onSta
             const isEstimate = m.route?.source === "estimate";
             return (
               <li key={m.user_id} className="flex items-start justify-between gap-space-sm py-space-sm">
-                <span className="flex flex-col gap-space-xs">
-                  <span className="block">
+                <span className="flex min-w-0 flex-col gap-space-xs">
+                  <span className="block break-words">
                     {m.name || "—"}
                     {m.user_id === me && <span className="text-muted"> (you)</span>}
                     {m.user_id.startsWith("demo-") && <span className="text-muted"> (demo)</span>}
@@ -209,7 +238,7 @@ export default function PlanTab({ groupId, onStarted }: { groupId: string; onSta
                   )}
                   {buddy && <span className="block text-sm text-muted">Buddy: {buddy.name || "—"}</span>}
                   {showWomenCoach && (
-                    <span className="block text-sm text-primary">{WOMEN_COACH_HINT}</span>
+                    <span className="block text-sm font-medium text-info">{WOMEN_COACH_HINT}</span>
                   )}
                   {m.route?.notes?.map((note) => (
                     <span key={note} className="block text-xs text-muted">
@@ -231,31 +260,6 @@ export default function PlanTab({ groupId, onStarted }: { groupId: string; onSta
             );
           })}
         </ul>
-      </Card>
-
-      <Card className="flex flex-col gap-space-sm">
-        <h3 className="font-semibold">Invite friends</h3>
-        {cannotInvite ? (
-          <p className="text-sm text-muted">{cannotInvite}</p>
-        ) : (
-          <>
-            <Button block onClick={copyInvite} disabled={busy === "invite"}>
-              {busy === "invite" ? "…" : "Copy my invite link"}
-            </Button>
-            {copied && <p className="text-sm text-success">Copied ✓</p>}
-            {link && <Input readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label="Invite link" />}
-          </>
-        )}
-        {inviteError && <p className="text-sm text-danger">{inviteError}</p>}
-        {isCreator && (
-          <Switch
-            checked={group.allow_member_invites}
-            disabled={busy === "settings"}
-            onChange={setMemberInvites}
-            label="Members can invite friends"
-            hint="Off: only you can invite, and members' links stop working."
-          />
-        )}
       </Card>
     </section>
   );

@@ -223,11 +223,11 @@ export function CabAndLocation({
   const isActivelySharing = sharing && !isReached;
 
   return (
-    <Card className={isActivelySharing ? "flex flex-col gap-space-sm border-primary" : "flex flex-col gap-space-sm"}>
+    <Card className={isActivelySharing ? "flex flex-col gap-space-sm border-info/80" : "flex flex-col gap-space-sm"}>
       <div className="flex flex-wrap items-center justify-between gap-space-xs">
         <h2 className="font-semibold">Cab &amp; live location</h2>
         {isActivelySharing && (
-          <span role="status" className="text-xs font-medium text-primary">
+          <span role="status" className="text-xs font-medium text-info">
             ● Sharing live location
           </span>
         )}
@@ -288,7 +288,7 @@ export function CabAndLocation({
           </p>
         ) : isActivelySharing ? (
           <>
-            <p className="text-sm text-primary">
+            <p className="text-sm text-info">
               Sharing latest point only while this tab stays open
               {lastSentAt ? ` · ${formatLastSeen(lastSentAt, now)}` : " · waiting for GPS…"}
             </p>

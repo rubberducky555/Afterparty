@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { formatLastSeen, isLocationExpired, isLocationStale } from "@/lib/location";
 import { formatDuration, formatTimeIst } from "@/lib/time";
 import type { MemberStatus } from "@/lib/types";
-import { Card, StatusChip } from "./ui";
+import { StatusChip } from "./ui";
 
 type SharePayload = {
   name: string;
@@ -102,13 +102,13 @@ export function ShareView({ token }: { token: string }) {
   if (state.kind === "unavailable") {
     return (
       <main className="mx-auto flex max-w-md flex-col gap-space-md p-space-md">
-        <Card role="status" className="flex flex-col gap-space-sm border-warning">
-          <h1 className="text-xl font-semibold text-warning">Link expired or revoked</h1>
-          <p className="text-sm">{state.message}</p>
+        <div role="status" className="share-card flex flex-col gap-space-sm border-warning/80 p-space-md">
+          <h1 className="font-display text-xl font-semibold text-warning">Link expired or revoked</h1>
+          <p className="text-sm text-text">{state.message}</p>
           <p className="text-sm text-muted">
             Sharing stops automatically once someone checks in as reached home or revokes their link.
           </p>
-        </Card>
+        </div>
       </main>
     );
   }
@@ -116,10 +116,10 @@ export function ShareView({ token }: { token: string }) {
   if (state.kind === "error") {
     return (
       <main className="mx-auto flex max-w-md flex-col gap-space-md p-space-md">
-        <Card role="alert" className="flex flex-col gap-space-sm border-danger">
-          <h1 className="text-xl font-semibold">Emergency share</h1>
+        <div role="alert" className="share-card flex flex-col gap-space-sm border-danger-fill/80 p-space-md">
+          <h1 className="font-display text-xl font-semibold text-text">Emergency share</h1>
           <p className="text-sm text-danger">{state.message}</p>
-        </Card>
+        </div>
       </main>
     );
   }
@@ -130,8 +130,8 @@ export function ShareView({ token }: { token: string }) {
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-space-md p-space-md">
-      <h1 className="text-xl font-semibold">Emergency share</h1>
-      <Card className="flex flex-col gap-space-md">
+      <h1 className="font-display text-xl font-semibold">Emergency share</h1>
+      <div className="share-card flex flex-col gap-space-md p-space-md">
         <div className="flex items-center justify-between gap-space-sm">
           <h2 className="text-lg font-semibold">{data.name}</h2>
           <StatusChip status={data.status} className="shrink-0" />
@@ -169,7 +169,7 @@ export function ShareView({ token }: { token: string }) {
         <p className="text-xs text-muted">
           Read-only · updates every {Math.round(pollIntervalMs() / 1000)} s · last checked {formatTimeIst(data.updatedAt)} IST
         </p>
-      </Card>
+      </div>
     </main>
   );
 }

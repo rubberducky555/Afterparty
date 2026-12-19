@@ -10,10 +10,10 @@ export function Select({
 }: SelectHTMLAttributes<HTMLSelectElement> & { label: ReactNode; options: { value: string; label: string }[] }) {
   return (
     <label className="flex flex-col gap-space-xs">
-      <span className="text-sm font-medium">{label}</span>
+      <span className="text-sm font-medium text-text">{label}</span>
       <select
         className={cn(
-          "w-full rounded-md border border-border bg-background p-space-sm text-text disabled:opacity-50",
+          "min-h-11 w-full rounded-xl border border-border bg-background/85 px-space-sm py-space-sm text-text disabled:opacity-50",
           className,
         )}
         {...props}

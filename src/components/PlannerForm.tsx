@@ -129,10 +129,11 @@ export function PlannerForm() {
   }
 
   return (
-    <div className="flex flex-col gap-space-md">
-      <PlannerChat currentValues={values} onPatch={patch} />
+    <div className="flex flex-col gap-space-md lg:grid lg:grid-cols-[420px_minmax(0,1fr)] lg:items-start lg:gap-space-lg">
+      <div className="flex min-w-0 flex-col gap-space-md">
+        <PlannerChat currentValues={values} onPatch={patch} />
 
-      <Card className="flex flex-col gap-space-sm">
+        <Card className="flex flex-col gap-space-sm">
         <form onSubmit={buildPlan} className="flex flex-col gap-space-sm">
           <Input
             label="Group name (optional)"
@@ -197,9 +198,10 @@ export function PlannerForm() {
           </p>
         )}
       </Card>
+      </div>
 
       {preview && (
-        <div className="flex flex-col gap-space-md">
+        <div className="flex min-w-0 flex-col gap-space-md">
           <Card className="flex flex-col gap-space-xs">
             <h2 className="font-semibold">Plan preview · {preview.venue.label}</h2>
             <p className="text-sm text-muted">
@@ -239,7 +241,7 @@ export function PlannerForm() {
                     Leave by {formatTimeIst(m.leaveBy)} IST · home ~{formatTimeIst(m.expectedHome)} · check-in due{" "}
                     {formatTimeIst(m.deadline)}
                   </p>
-                  {m.womenCoachHint && <p className="text-xs text-primary">{m.womenCoachHint}</p>}
+                  {m.womenCoachHint && <p className="text-xs font-medium text-info">{m.womenCoachHint}</p>}
                   {m.notes.map((note) => (
                     <p key={note} className="text-xs text-muted">
                       {note}
