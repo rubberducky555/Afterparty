@@ -575,7 +575,7 @@ _Last updated Dec 19, 2026. Update this section at the end of every step._
 
 ### Done
 
-Steps 1–3 of §12 are built and merged into `main`. **Next: step 4** (`/api/dev/seed` + Live tab with 5 s polling + reached / late).
+Steps 1–3 of §12 are built, merged into `main` and **tested live**: login, profile save + reload, and create group / invite / join with two accounts all passed. **Next: step 4** (`/api/dev/seed` + Live tab with 5 s polling + reached / late).
 
 | Step | What exists | Main files |
 | ---- | ----------- | ---------- |
