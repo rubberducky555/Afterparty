@@ -41,6 +41,7 @@ Set environment variables per environment (`dev` preview and `main` production) 
 - `ESCALATION_WAITS_SAFETY`
 - `ESCALATION_WAITS_DEMO`
 - `ESCALATION_SHARE_HOURS`
+- `WRAPPED_SHARE_HOURS`
 - `DEADLINE_BUFFER_MIN`
 - `DEADLINE_BUFFER_SAFETY_MIN`
 - `TWILIO_TIMEOUT_MS`
@@ -55,7 +56,15 @@ Set environment variables per environment (`dev` preview and `main` production) 
 - `NEXT_PUBLIC_LOCATION_POST_MS`
 - `NEXT_PUBLIC_FAKE_CALL_NAME`
 - `NEXT_PUBLIC_FAKE_CALL_DELAY_SEC`
+- `NEXT_PUBLIC_LAST_METRO_WARNING_MIN`
+- `NEXT_PUBLIC_SILENT_SOS_HOLD_MS`
 - `AWS_GEO_REGION`
+- `SAFE_SPOTS_RADIUS_M`
+- `SAFE_SPOTS_CACHE_TTL_SEC`
+- `SAFE_SPOTS_RATE_LIMIT_MAX`
+- `SAFE_SPOTS_RATE_LIMIT_WINDOW_SEC`
+- `SAFE_SPOTS_TIMEOUT_MS`
+- `SAFE_SPOTS_DIRECTIONS_URL`
 - `LEAVE_BY_SAFETY_BUFFER_MIN`
 - `FALLBACK_EVENT_DURATION_MIN`
 - `FALLBACK_CAB_SPEED_KMPH`
@@ -93,7 +102,7 @@ Set environment variables per environment (`dev` preview and `main` production) 
   - *No live SMS or voice call has been verified on a real phone yet.* Twilio is a trial account (verified numbers only; unverified numbers return error `21608`, and Indian carrier SMS delivery may still require DLT registration).
 
 ### Only tested locally or still seeded / simulated
-- **New migrations not yet applied live:** `migrations/20261219120000_share_rate_limits.sql` (`rate_limits` + `check_rate_limit` RPC) and `migrations/20261219133000_rides_details.sql` (extended `rides` columns).
+- **New migrations not yet applied live:** `migrations/20261219120000_share_rate_limits.sql` (`rate_limits` + `check_rate_limit` RPC), `migrations/20261219133000_rides_details.sql` (extended `rides` columns), `migrations/20261219184000_silent_sos.sql` (`silent_sos_enabled` + `group_events.hide_from_member` RLS policy), and `migrations/20261219185000_night_wrapped.sql` (`wrapped_opt_in` + `shares.kind`).
 - **Escalation & scheduler:** `runTick()` idempotency, SID logging, `scripts/tick-lambda.mjs`, and `infra/tick-scheduler.template.yaml` are verified locally (unit/mock/build only). The `ap-south-1` Lambda + EventBridge Scheduler are **not yet deployed** in the AWS console.
 - **SOS, `/s/[token]`, and emergency voice call:** TwiML Hindi → English `<Say>` output, XML escaping, HMAC-SHA1 `X-Twilio-Signature` validation, token hashing, and fail-closed HTTP routes are verified locally only. Real Twilio SMS/call delivery, `StatusCallback` logging, and live two-phone `/s/[token]` updates still need live testing.
 - **Cab flow, live location, vouch ("With me"), and "Need a ride":** Built and verified by lint/build/smoke checks; live GPS movement between phones and driver SMS delivery still need live testing.

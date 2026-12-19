@@ -11,7 +11,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "oxlint",
-    "test": "node -e \"import('node:fs').then(fs=>{fs.rmSync('.test-dist',{recursive:true,force:true});fs.mkdirSync('.test-dist',{recursive:true});fs.writeFileSync('.test-dist/package.json','{\\\"type\\\":\\\"commonjs\\\"}')})\" && npx tsc --ignoreConfig --types node --module commonjs --target es2022 --skipLibCheck --outDir .test-dist src/lib/pairingConfig.ts src/lib/plan.ts src/lib/rides.ts && node --test tests/plan.test.mjs tests/rides.test.mjs && node -e \"import('node:fs').then(fs=>fs.rmSync('.test-dist',{recursive:true,force:true}))\""
+    "test": "node -e \"import('node:fs').then(fs=>{fs.rmSync('.test-dist',{recursive:true,force:true});fs.mkdirSync('.test-dist',{recursive:true});fs.writeFileSync('.test-dist/package.json','{\\\"type\\\":\\\"commonjs\\\"}')})\" && npx tsc --ignoreConfig --types node --module commonjs --target es2022 --skipLibCheck --outDir .test-dist src/lib/pairingConfig.ts src/lib/plan.ts src/lib/rides.ts src/lib/location.ts src/lib/safeSpots.ts src/lib/lastMetro.ts src/lib/wrapped.ts && node --test tests/plan.test.mjs tests/rides.test.mjs tests/safeSpots.test.mjs tests/lastMetro.test.mjs tests/wrapped.test.mjs && node -e \"import('node:fs').then(fs=>fs.rmSync('.test-dist',{recursive:true,force:true}))\""
   },
   "dependencies": {
     "@aws-amplifygen3/auth-js": "^1.0.0",

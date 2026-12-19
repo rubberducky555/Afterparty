@@ -14,6 +14,8 @@ export interface Profile {
   consentLocation: boolean;
   consentEmergencySms: boolean;
   safetyMode: boolean; // private; never returned in other users' views
+  silentSosEnabled?: boolean; // private; hold-to-SOS off by default
+  wrappedOptIn?: boolean; // opt-in to appear by first name on Night Wrapped
 }
 
 export interface RouteLeg {

@@ -36,7 +36,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
     const tokenHash = hashShareToken(token);
     const { data: share, error: shareErr } = await db
       .from("shares")
-      .select("group_id, user_id, expires_at, active")
+      .select("group_id, user_id, expires_at, active, kind")
       .eq("token", tokenHash)
       .maybeSingle();
     if (shareErr) {
@@ -46,7 +46,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
         { status: 500, headers: NO_STORE_HEADERS },
       );
     }
-    if (!share || share.active !== true || !share.expires_at || Date.parse(share.expires_at) <= Date.now()) {
+    if (
+      !share ||
+      share.active !== true ||
+      (share.kind && share.kind !== "emergency") ||
+      !share.expires_at ||
+      Date.parse(share.expires_at) <= Date.now()
+    ) {
       return unavailableResponse();
     }
 

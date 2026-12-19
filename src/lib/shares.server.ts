@@ -7,9 +7,11 @@ import { HttpError, newToken } from "./groups.server";
 
 type Db = ReturnType<typeof serverBackend>;
 
+export type ShareKind = "emergency" | "wrapped";
 export type CreatedShare = { token: string; tokenHash: string; expiresAt: string };
 
 const DEFAULT_SHARE_HOURS = 12;
+const DEFAULT_WRAPPED_SHARE_HOURS = 168; // 7 days
 const DEFAULT_RATE_LIMIT_MAX = 60;
 const DEFAULT_RATE_LIMIT_WINDOW_SEC = 60;
 
@@ -21,6 +23,10 @@ export function positiveIntEnv(name: string, fallback: number): number {
 
 export function shareHours(): number {
   return positiveIntEnv("ESCALATION_SHARE_HOURS", DEFAULT_SHARE_HOURS);
+}
+
+export function wrappedShareHours(): number {
+  return positiveIntEnv("WRAPPED_SHARE_HOURS", DEFAULT_WRAPPED_SHARE_HOURS);
 }
 
 /** SHA-256 hex hash of a raw share token (stored in `shares.token`). */
@@ -53,6 +59,7 @@ export async function createShare(
   groupId: string,
   userId: string,
   hours = shareHours(),
+  kind: ShareKind = "emergency",
 ): Promise<CreatedShare | null> {
   const token = newToken();
   const tokenHash = hashShareToken(token);
@@ -63,6 +70,7 @@ export async function createShare(
     user_id: userId,
     expires_at: expiresAt,
     active: true,
+    kind,
   });
   if (error) {
     console.error(`shares insert failed: ${error.message}`);
@@ -77,13 +85,14 @@ export async function revokeShareByHash(db: Db, tokenHash: string): Promise<void
   if (error) console.error(`shares revoke failed: ${error.message}`);
 }
 
-/** Revoke all active share tokens for one member in a group. */
+/** Revoke all active emergency share tokens for one member in a group (leaves wrapped recap links alone). */
 export async function revokeMemberShares(db: Db, groupId: string, userId: string): Promise<number> {
   const { data, error } = await db
     .from("shares")
     .update({ active: false })
     .eq("group_id", groupId)
     .eq("user_id", userId)
+    .eq("kind", "emergency")
     .eq("active", true)
     .select("token");
   if (error) throw new HttpError(500, "db_error", error.message);

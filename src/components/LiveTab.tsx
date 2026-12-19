@@ -2,13 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
-import { backend, myUserId, type GroupEventRow, type GroupRow, type MemberRow } from "@/lib/backend";
+import { backend, getMyProfile, myUserId, type GroupEventRow, type GroupRow, type MemberRow } from "@/lib/backend";
 import { formatLastSeen, isLocationExpired, isLocationStale } from "@/lib/location";
 import { formatDuration, formatTimeIst } from "@/lib/time";
 import { CabAndLocation } from "./CabAndLocation";
 import { CrowdCard } from "./CrowdCard";
 import { FakeCall } from "./FakeCall";
 import { ConfettiBurst, FireworksLayer } from "./FestiveEffects";
+import { LastMetroBanner } from "./LastMetroBanner";
+import { NightWrappedCard } from "./NightWrappedCard";
+import { SafeSpotsCard } from "./SafeSpotsCard";
 import { SosButton } from "./SosButton";
 import { StartNight } from "./StartNight";
 import { Button, buttonClass, Card, cn, StatusChip } from "./ui";
@@ -23,6 +26,8 @@ type LiveMember = Pick<
   | "name"
   | "status"
   | "deadline"
+  | "leave_by"
+  | "route"
   | "buddy_id"
   | "reached_at"
   | "escalation_step"
@@ -32,7 +37,7 @@ type LiveMember = Pick<
   | "last_location_at"
 >;
 type LiveEvent = Pick<GroupEventRow, "id" | "type" | "member_id" | "at" | "detail">;
-type LiveGroup = Pick<GroupRow, "status" | "created_by">;
+type LiveGroup = Pick<GroupRow, "status" | "created_by" | "venue_station" | "night_start">;
 type Board = { me: string | null; group: LiveGroup | null; members: LiveMember[]; events: LiveEvent[] };
 
 /** Feed text for each event type (SPEC §6); the member's name goes in front. */
@@ -70,6 +75,9 @@ export default function LiveTab({
   const [showConfetti, setShowConfetti] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [crowdTick, setCrowdTick] = useState(0);
+  const [silentSosEnabled, setSilentSosEnabled] = useState(false);
+  const [consentLocation, setConsentLocation] = useState(false);
+  const [hideOwnLocation, setHideOwnLocation] = useState(false);
   const latest = useRef(0); // a slow, older response must not overwrite a newer one
 
   const refresh = useCallback(async () => {
@@ -78,10 +86,10 @@ export default function LiveTab({
       const client = backend();
       const [me, g, m, e] = await Promise.all([
         myUserId(),
-        client.from("groups").select("status, created_by").eq("id", groupId).maybeSingle(),
+        client.from("groups").select("status, created_by, venue_station, night_start").eq("id", groupId).maybeSingle(),
         client
           .from("members")
-          .select("user_id, name, status, deadline, buddy_id, reached_at, escalation_step, cab, last_lat, last_lng, last_location_at")
+          .select("user_id, name, status, deadline, leave_by, route, buddy_id, reached_at, escalation_step, cab, last_lat, last_lng, last_location_at")
           .eq("group_id", groupId)
           .order("deadline", { ascending: true, nullsFirst: false })
           .order("user_id"),
@@ -126,6 +134,20 @@ export default function LiveTab({
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    getMyProfile()
+      .then(({ profile }) => {
+        if (!active) return;
+        setSilentSosEnabled(Boolean(profile?.silentSosEnabled));
+        setConsentLocation(Boolean(profile?.consentLocation));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Fallback for the scheduler (SPEC §8.4): an open board also runs the escalation. Ticks are
@@ -211,6 +233,14 @@ export default function LiveTab({
   const { me, group, members, events } = board;
   const names = new Map(members.map((m) => [m.user_id, m.name || "—"]));
   const mine = members.find((m) => m.user_id === me);
+  const safeSpotsLocationKey =
+    mine &&
+    mine.last_lat != null &&
+    mine.last_lng != null &&
+    mine.last_location_at &&
+    !isLocationExpired(mine.last_location_at, now)
+      ? `${mine.last_lat.toFixed(3)},${mine.last_lng.toFixed(3)}`
+      : "fallback";
   const home = members.filter((m) => m.status === "reached");
   const allHome = home.length === members.length;
   const lastReachedAt = home.reduce<string | null>(
@@ -224,7 +254,15 @@ export default function LiveTab({
           Mobile preserves exact original order via flex `order-*` classes. */}
       <aside className="order-2 flex min-w-0 flex-col gap-space-md md:col-span-2 md:order-3 lg:sticky lg:top-space-md lg:col-span-1 lg:col-start-3 lg:row-start-1 lg:order-3 lg:self-start">
         <Card className="relative z-10 flex flex-col gap-space-sm">
-          <SosButton groupId={groupId} disabled={!mine} onSent={refresh} />
+          <SosButton
+            groupId={groupId}
+            disabled={!mine}
+            silentSosEnabled={silentSosEnabled}
+            consentLocation={consentLocation}
+            isReached={mine?.status === "reached"}
+            onSent={refresh}
+            onSilentLocationStart={() => setHideOwnLocation(true)}
+          />
           <ConfettiBurst active={showConfetti} />
           {mine?.status === "reached" ? (
             <p className="text-center text-sm font-semibold text-success">You&apos;re checked in as home ✓</p>
@@ -292,6 +330,8 @@ export default function LiveTab({
           </Card>
         )}
 
+        {(allHome || group?.status === "done") && <NightWrappedCard groupId={groupId} refreshKey={crowdTick} />}
+
         {group?.status === "planning" && (
           <StartNight groupId={groupId} isCreator={group.created_by === me} onStarted={refresh} />
         )}
@@ -306,9 +346,20 @@ export default function LiveTab({
           </Card>
         )}
 
+        {mine && mine.status !== "reached" && (
+          <LastMetroBanner
+            stationName={group?.venue_station}
+            routeLegs={mine.route?.legs}
+            leaveByIso={mine.leave_by}
+            nightStartIso={group?.night_start}
+          />
+        )}
+
         {mine && (
           <CabAndLocation groupId={groupId} isReached={mine.status === "reached"} onChanged={refresh} />
         )}
+
+        <SafeSpotsCard groupId={groupId} locationKey={safeSpotsLocationKey} />
 
         <FakeCall />
       </div>
@@ -346,7 +397,7 @@ export default function LiveTab({
                       {m.cab.driverName ? ` · driver ${m.cab.driverName}` : ""}
                     </span>
                   )}
-                  <MemberLocation member={m} now={now} />
+                  {!(hideOwnLocation && m.user_id === me) && <MemberLocation member={m} now={now} />}
                 </span>
                 <div className="flex shrink-0 flex-col items-end gap-space-xs">
                   <StatusChip status={m.status} />

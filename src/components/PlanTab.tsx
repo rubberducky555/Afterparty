@@ -6,6 +6,7 @@ import { backend, getMyProfile, type GroupRow, type MemberRow } from "@/lib/back
 import { loadPairingConfig } from "@/lib/pairingConfig";
 import { formatIst, formatTimeIst, istLocalToIso } from "@/lib/time";
 import { CrowdCard } from "./CrowdCard";
+import { LastMetroBanner } from "./LastMetroBanner";
 import { StartNight } from "./StartNight";
 import { Button, Card, Input, Switch } from "./ui";
 
@@ -162,6 +163,13 @@ export default function PlanTab({ groupId, onStarted }: { groupId: string; onSta
         </div>
 
         {group.status === "planning" && <StartNight groupId={groupId} isCreator={isCreator} onStarted={onStarted} />}
+
+        <LastMetroBanner
+          stationName={group.venue_station}
+          routeLegs={mine?.route?.legs}
+          leaveByIso={mine?.leave_by}
+          nightStartIso={group.night_start}
+        />
 
         <Card className="flex flex-col gap-space-sm">
           <h3 className="font-semibold">Leave-by &amp; buddies</h3>

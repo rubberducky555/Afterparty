@@ -22,9 +22,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
     const rawBody = await req.text();
     let coords: { lat: number; lng: number } | null = null;
+    let silent = false;
     if (rawBody.trim()) {
       try {
-        coords = parseCoords(JSON.parse(rawBody));
+        const parsed = JSON.parse(rawBody) as { silent?: unknown };
+        coords = parseCoords(parsed);
+        silent = parsed?.silent === true;
       } catch {
         throw new HttpError(400, "bad_request", "Expected a JSON body.");
       }
@@ -33,6 +36,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const db = serverBackend();
     const member = await requireMember(db, id, user.id);
     const profile = await getProfile(db, user.id);
+
+    if (silent && !profile?.silent_sos_enabled) {
+      throw new HttpError(403, "silent_sos_disabled", "Silent SOS is turned off in your profile.");
+    }
 
     // Only persist location if the user consented to location sharing.
     if (coords && profile?.consent_location) {
@@ -87,9 +94,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const failed = results.filter((r) => r.error);
     const attempted = results.filter((r) => !r.skipped).length;
 
-    // Place the Hindi → English emergency call only when emergency contact consent is on.
+    // Place the Hindi → English emergency call only for normal (non-silent) SOS when consent is on.
     let callResult: CallResult | null = null;
-    if (profile?.consent_emergency) {
+    if (!silent && profile?.consent_emergency) {
       const emergencySmsSent = results.some((r) => r.who === "their emergency contact" && r.ok);
       const voiceUrl = share
         ? appUrl(`/api/voice/emergency/${share.token}?reason=sos&sms=${emergencySmsSent ? "1" : "0"}`)
@@ -100,7 +107,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       callResult = await placeEmergencyCall(profile.emergency_phone ?? null, { url: voiceUrl, statusCallback });
     }
 
-    const event = { group_id: id, member_id: user.id };
+    const event = { group_id: id, member_id: user.id, ...(silent ? { hide_from_member: true } : {}) };
     await logEvent(db, [
       { ...event, type: "sos", detail: smsDetail(sentResults.length, attempted, sids) },
       ...failed.map((r) => ({ ...event, type: "sms_failed", detail: `to ${r.who}: ${r.error}` })),
@@ -113,13 +120,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
     return Response.json({
       ok: true,
+      silent,
       sharePath,
       shareExpiresAt: share?.expiresAt ?? null,
       sent: sentResults.length,
       failed: failed.length,
       sids,
       callSid: callResult?.sid ?? null,
-      dialNumber: emergencyNumber(),
+      dialNumber: silent ? null : emergencyNumber(),
     });
   } catch (e) {
     return errorResponse(e);

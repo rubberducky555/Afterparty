@@ -42,6 +42,8 @@ export default function ProfilePage() {
             consentLocation: false,
             consentEmergencySms: false,
             safetyMode: false,
+            silentSosEnabled: false,
+            wrappedOptIn: false,
           },
         );
         setLoading(false);
@@ -165,6 +167,18 @@ export default function ProfilePage() {
             onChange={(v) => update({ safetyMode: v })}
             label={<b>Safety mode</b>}
             hint="Extra protection when I travel home: never alone, faster alerts, share my cab details. Private — never shown to your group."
+          />
+          <Switch
+            checked={Boolean(profile.silentSosEnabled)}
+            onChange={(v) => update({ silentSosEnabled: v })}
+            label="Silent SOS (hold 3 s)"
+            hint="Off by default. When on, press and hold the SOS button for 3 seconds to silently text your buddy and emergency contact with your share link and start location sharing. Does not dial 112 and shows no alert on your screen or event feed."
+          />
+          <Switch
+            checked={Boolean(profile.wrappedOptIn)}
+            onChange={(v) => update({ wrappedOptIn: v })}
+            label="Appear in Night Wrapped"
+            hint="Off by default. When on, your first name, arrival time, and buddy pair can appear on the morning recap card. Off: you're counted in totals only."
           />
         </div>
 

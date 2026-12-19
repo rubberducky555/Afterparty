@@ -1,5 +1,7 @@
 {
-  "note": "Static approximate Delhi Metro station coordinates and typical late-night last-train departures (IST). Used ONLY as a clearly labelled estimate when Amazon Location Routes v2 transit data is unavailable.",
+  "note": "Approximate Delhi Metro station coordinates and last-train departures (IST). Needs verification against official DMRC timings. Used ONLY as a clearly labelled estimate when Amazon Location Routes v2 transit data is unavailable.",
+  "verified": false,
+  "verificationNote": "Needs verification against official DMRC timings",
   "source": "estimate",
   "stations": [
     { "name": "Hauz Khas", "lines": ["Yellow", "Magenta"], "lat": 28.5431, "lng": 77.2067, "lastTrainIst": "23:15" },

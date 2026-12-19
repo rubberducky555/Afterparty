@@ -52,6 +52,8 @@ export interface ProfileRow {
   consent_location: boolean;
   consent_emergency: boolean;
   safety_mode: boolean;
+  silent_sos_enabled?: boolean;
+  wrapped_opt_in?: boolean;
   created_at: string;
 }
 
@@ -72,6 +74,8 @@ export function toProfile(row: ProfileRow): Profile {
     consentLocation: row.consent_location,
     consentEmergencySms: row.consent_emergency,
     safetyMode: row.safety_mode,
+    silentSosEnabled: Boolean(row.silent_sos_enabled),
+    wrappedOptIn: Boolean(row.wrapped_opt_in),
   };
 }
 
@@ -89,6 +93,8 @@ function toProfileColumns(p: Profile) {
     consent_location: p.consentLocation,
     consent_emergency: p.consentEmergencySms,
     safety_mode: p.safetyMode,
+    silent_sos_enabled: Boolean(p.silentSosEnabled),
+    wrapped_opt_in: Boolean(p.wrappedOptIn),
   };
 }
 
