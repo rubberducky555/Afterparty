@@ -8,21 +8,23 @@
  * Components use only the token classes mapped in @theme below (see CLAUDE.md).
  */
 :root {
-  /* colours — light */
-  --background: #fbf6ee;
-  --surface: #ffffff;
-  --raised: #f3eadd;
-  --text: #2a1f18;
-  --muted: #6b5c4f;
-  --border: #e2d5c4;
-  --control: #8f7d6b;
-  --primary: #5a3a22;
-  --on-primary: #fff8ec;
-  --info: #1f5f94;
-  --success: #1f6b3a;
-  --warning: #854d00;
-  --danger: #a8321f;
-  --sos: #b92f23;
+  /* colours — dark, the default for everyone whatever the phone's setting */
+  color-scheme: dark;
+
+  --background: #17120f;
+  --surface: #231c18;
+  --raised: #30271f;
+  --text: #f8f1e7;
+  --muted: #bdafa0;
+  --border: #43382f;
+  --control: #8a7969;
+  --primary: #f5ddb5;
+  --on-primary: #2a1d10;
+  --info: #8cc4f0;
+  --success: #86d39b;
+  --warning: #f2b84b;
+  --danger: #ff9c8a;
+  --sos: #cf3f32;
   --on-sos: #ffffff;
 
   /* radius */
@@ -38,25 +40,25 @@
   --space-xl: 2rem;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    /* colours — dark */
-    --background: #17120f;
-    --surface: #231c18;
-    --raised: #30271f;
-    --text: #f8f1e7;
-    --muted: #bdafa0;
-    --border: #43382f;
-    --control: #8a7969;
-    --primary: #f5ddb5;
-    --on-primary: #2a1d10;
-    --info: #8cc4f0;
-    --success: #86d39b;
-    --warning: #f2b84b;
-    --danger: #ff9c8a;
-    --sos: #cf3f32;
-    --on-sos: #ffffff;
-  }
+/* Not used yet: for a future toggle that sets data-theme="light" on <html>. */
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --background: #fbf6ee;
+  --surface: #ffffff;
+  --raised: #f3eadd;
+  --text: #2a1f18;
+  --muted: #6b5c4f;
+  --border: #e2d5c4;
+  --control: #8f7d6b;
+  --primary: #5a3a22;
+  --on-primary: #fff8ec;
+  --info: #1f5f94;
+  --success: #1f6b3a;
+  --warning: #854d00;
+  --danger: #a8321f;
+  --sos: #b92f23;
+  --on-sos: #ffffff;
 }
 
 /*
@@ -101,9 +103,6 @@
 }
 
 @layer base {
-  :root {
-    color-scheme: light dark;
-  }
   *,
   ::before,
   ::after {
