@@ -18,5 +18,6 @@
 
 ## Workflow
 - **Commit after each step** with a clear message. Run `npm run build` and fix errors before committing.
+- Commit messages: no Co-Authored-By trailers.
 - Browser code reads data with `backend()` from `src/lib/backend.ts` (RLS applies); route handlers write with `serverBackend()` from `src/lib/backend.server.ts` after checking the user with `getUser()` from `src/lib/auth.ts`.
 - Anything that touches the backend is tested on the deployed `dev` preview, not locally.
