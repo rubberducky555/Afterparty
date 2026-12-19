@@ -15,13 +15,16 @@ import {
 } from "@/lib/groups.server";
 import { getProfile } from "@/lib/profiles.server";
 
-const DEMO_MINUTES = 2;
+function defaultDemoMinutes(): number {
+  const raw = Number(process.env.DEMO_DEADLINE_MINUTES);
+  return Number.isInteger(raw) && raw >= 1 && raw <= 30 ? raw : 2;
+}
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireUser();
     const { id } = await params;
-    const demoMinutes = (await readJson<{ demoMinutes?: unknown } | null>(req))?.demoMinutes ?? DEMO_MINUTES;
+    const demoMinutes = (await readJson<{ demoMinutes?: unknown } | null>(req))?.demoMinutes ?? defaultDemoMinutes();
     if (typeof demoMinutes !== "number" || !Number.isInteger(demoMinutes) || demoMinutes < 1 || demoMinutes > 30)
       throw new HttpError(400, "bad_request", "demoMinutes must be a whole number from 1 to 30.");
 

@@ -4,11 +4,12 @@ import "server-only";
 import type { GroupRow, MemberRow } from "./backend";
 import { serverBackend } from "./backend.server";
 import { isDemoMode } from "./demo.server";
-import { HttpError, newToken } from "./groups.server";
+import { HttpError } from "./groups.server";
 import { logEvent } from "./night.server";
 import { getProfile } from "./profiles.server";
+import { appUrl, createShare, positiveIntEnv, revokeShareByHash, smsDetail } from "./shares.server";
 import { formatTimeIst } from "./time";
-import { sendSms } from "./twilio";
+import { placeEmergencyCall, sendSms, type CallResult } from "./twilio";
 
 type Db = ReturnType<typeof serverBackend>;
 type Group = Pick<GroupRow, "id" | "name">;
@@ -22,26 +23,46 @@ export type TickAction = {
   action: "nudge" | "buddy_alert" | "group_alert" | "emergency_sms" | "stopped";
   sent: number;
   failed: number;
+  sids: string[];
 };
-export type TickSummary = { liveGroups: number; due: number; actions: TickAction[]; errors: number };
+export type TickSummary = {
+  liveGroups: number;
+  due: number;
+  /** Due members skipped because another tick (or the member) claimed/changed the row first. */
+  skipped: number;
+  actions: TickAction[];
+  errors: number;
+};
 
 const ACTIONS = ["nudge", "buddy_alert", "group_alert", "emergency_sms"] as const;
-/** Minutes to wait after steps 1, 2 and 3. */
-const WAITS = { normal: [10, 10, 15], safety: [5, 5, 10], demo: [1, 1, 1] };
-const SHARE_HOURS = 12;
+
+/** Parse a comma-separated list of 3 positive minute waits, falling back to `fallback`. */
+function waitTupleEnv(name: string, fallback: readonly [number, number, number]): [number, number, number] {
+  const raw = process.env[name];
+  if (!raw) return [...fallback];
+  const parts = raw.split(",").map((s) => Number(s.trim()));
+  if (parts.length !== 3 || parts.some((n) => !Number.isInteger(n) || n < 1)) {
+    console.error(`Invalid ${name}: expected 3 positive integers separated by commas.`);
+    return [...fallback];
+  }
+  return [parts[0], parts[1], parts[2]];
+}
+
+/** Minutes to wait after steps 1, 2 and 3 (SPEC §8.4). Overridable via env vars. */
+function waitsFor(safetyMode: boolean): [number, number, number] {
+  if (isDemoMode()) return waitTupleEnv("ESCALATION_WAITS_DEMO", [1, 1, 1]);
+  if (safetyMode) return waitTupleEnv("ESCALATION_WAITS_SAFETY", [5, 5, 10]);
+  return waitTupleEnv("ESCALATION_WAITS_NORMAL", [10, 10, 15]);
+}
 
 const addMinutes = (from: number, min: number) => new Date(from + min * 60_000).toISOString();
 
 /** SPEC §8.1 / §8.4: 15 min after the expected time home, 10 in safety mode. */
 export function deadlineFor(expectedHome: string, safetyMode: boolean): string {
-  return addMinutes(Date.parse(expectedHome), safetyMode ? 10 : 15);
-}
-
-/** A link for an SMS, or null if APP_URL isn't set (preview deployments have no automatic one). */
-function appUrl(path: string): string | null {
-  const base = process.env.APP_URL?.replace(/\/+$/, "");
-  if (!base) console.error("APP_URL is not set: SMS are sent without links.");
-  return base ? base + path : null;
+  const buffer = safetyMode
+    ? positiveIntEnv("DEADLINE_BUFFER_SAFETY_MIN", 10)
+    : positiveIntEnv("DEADLINE_BUFFER_MIN", 15);
+  return addMinutes(Date.parse(expectedHome), buffer);
 }
 
 /** Run the next step for everyone who is due, in one live group or in all of them. */
@@ -54,7 +75,7 @@ export async function runTick(groupId?: string): Promise<TickSummary> {
   const live = await liveQuery;
   if (live.error) throw new HttpError(500, "db_error", live.error.message);
   const groups = new Map(((live.data ?? []) as Group[]).map((g) => [g.id, g]));
-  const summary: TickSummary = { liveGroups: groups.size, due: 0, actions: [], errors: 0 };
+  const summary: TickSummary = { liveGroups: groups.size, due: 0, skipped: 0, actions: [], errors: 0 };
   if (groups.size === 0) return summary;
 
   const dueQuery = await db
@@ -92,6 +113,7 @@ export async function runTick(groupId?: string): Promise<TickSummary> {
       summary.errors++;
       console.error("Escalation step failed:", r.reason instanceof Error ? r.reason.message : r.reason);
     } else if (r.value) summary.actions.push(r.value);
+    else summary.skipped++;
   }
   return summary;
 }
@@ -135,7 +157,7 @@ async function runStep(db: Db, group: Group, m: MemberRow, others: Person[], now
 
   // Claim the step. Only the tick whose update changes the row goes on to send anything, and
   // checking the time again means a "Late +20" tapped a moment ago wins.
-  const waits = isDemoMode() ? WAITS.demo : profile?.safety_mode ? WAITS.safety : WAITS.normal;
+  const waits = waitsFor(profile?.safety_mode ?? false);
   const wait = waits[step - 1];
   const claim = await db
     .from("members")
@@ -156,16 +178,18 @@ async function runStep(db: Db, group: Group, m: MemberRow, others: Person[], now
 
   const base = { groupId: m.group_id, memberId: m.user_id };
   // Whether someone allowed emergency messages is private, so this isn't shown in the feed.
-  if (noConsent || !action) return { ...base, action: "stopped", sent: 0, failed: 0 };
+  if (noConsent || !action) return { ...base, action: "stopped", sent: 0, failed: 0, sids: [] };
 
+  let emergencyShareToken: string | null = null;
   if (action === "emergency_sms") {
-    const token = await createShare(db, m);
+    const share = await createShare(db, m.group_id, m.user_id);
     if (!(await stillEscalated(db, m))) {
       // They tapped Reached or Late just now: don't alarm their family.
-      if (token) await db.from("shares").update({ active: false }).eq("token", token);
+      if (share) await revokeShareByHash(db, share.tokenHash);
       return null;
     }
-    const shareLink = token && appUrl(`/s/${token}`);
+    emergencyShareToken = share?.token ?? null;
+    const shareLink = share && appUrl(`/s/${share.token}`);
     const cab = profile?.safety_mode ? m.cab : null;
     messages.push({
       to: profile?.emergency_phone ?? null,
@@ -179,39 +203,49 @@ async function runStep(db: Db, group: Group, m: MemberRow, others: Person[], now
         .filter(Boolean)
         .join(" "),
     });
-    // TODO (SPEC §12 step 7): also call the emergency contact (<Say> TwiML, Hindi then English),
-    // and build the /s/[token] page this link opens.
   }
 
   const results = await Promise.all(messages.map(async (sms) => ({ ...sms, ...(await sendSms(sms.to, sms.body)) })));
-  const sent = results.filter((r) => r.ok).length;
+  const sentResults = results.filter((r) => r.ok);
+  const sids = sentResults.map((r) => r.sid).filter((sid): sid is string => Boolean(sid));
   const failed = results.filter((r) => r.error);
+  const attempted = results.filter((r) => !r.skipped).length;
+
+  // Place the Hindi → English emergency call after the SMS so the SMS link is already on its way.
+  let callResult: CallResult | null = null;
+  if (action === "emergency_sms" && profile?.consent_emergency) {
+    const voiceUrl = emergencyShareToken
+      ? appUrl(`/api/voice/emergency/${emergencyShareToken}?reason=escalation&sms=${sentResults.length > 0 ? "1" : "0"}`)
+      : null;
+    const statusCallback = appUrl(
+      `/api/voice/status?groupId=${encodeURIComponent(m.group_id)}&memberId=${encodeURIComponent(m.user_id)}`,
+    );
+    callResult = await placeEmergencyCall(profile.emergency_phone ?? null, { url: voiceUrl, statusCallback });
+  }
+
   const event = { group_id: m.group_id, member_id: m.user_id };
   await logEvent(db, [
-    { ...event, type: action, detail: detailFor(action, !!buddy, sent) },
+    { ...event, type: action, detail: detailFor(action, !!buddy, sentResults.length, attempted, sids) },
     ...failed.map((r) => ({ ...event, type: "sms_failed", detail: `to ${r.who}: ${r.error}` })),
+    ...(callResult?.ok
+      ? [{ ...event, type: "emergency_call", detail: callResult.sid ? `call placed: ${callResult.sid}` : "call placed" }]
+      : callResult?.error
+        ? [{ ...event, type: "call_failed", detail: `to their emergency contact: ${callResult.error}` }]
+        : []),
   ]);
-  return { ...base, action, sent, failed: failed.length };
+  return { ...base, action, sent: sentResults.length, failed: failed.length, sids };
 }
 
 /** What the feed adds in brackets, so it never claims a message that wasn't sent. */
-function detailFor(action: TickAction["action"], hasBuddy: boolean, sent: number): string {
+function detailFor(
+  action: TickAction["action"],
+  hasBuddy: boolean,
+  sent: number,
+  attempted: number,
+  sids: string[],
+): string {
   if (action === "buddy_alert" && !hasBuddy) return "no buddy to alert";
-  return sent > 0 ? "SMS sent" : "in the app only";
-}
-
-/** A share link token for the emergency contact, or null: the SMS still goes out without the link. */
-async function createShare(db: Db, m: MemberRow): Promise<string | null> {
-  const token = newToken();
-  const { error } = await db.from("shares").insert({
-    token,
-    group_id: m.group_id,
-    user_id: m.user_id,
-    expires_at: addMinutes(Date.now(), SHARE_HOURS * 60),
-    active: true,
-  });
-  if (error) console.error(`shares insert failed: ${error.message}`);
-  return error ? null : token;
+  return smsDetail(sent, attempted, sids);
 }
 
 async function stillEscalated(db: Db, m: MemberRow): Promise<boolean> {
