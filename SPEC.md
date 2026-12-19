@@ -11,7 +11,7 @@ Winter Hacks (WeMakeDevs × AWS Builder Center), Dec 17–20, 2026. Team of 2 (o
 | AWS account  | [@kodes15](https://github.com/kodes15)'s account — kodes is the owner; rubberducky works in it as an invited team member                                         |
 | kodes's jobs | Owner tasks only: invite rubberducky (Settings → Team), keep an eye on Billing, approve anything that needs the owner, second phone + "friend" in the demo video |
 
-Git: two branches, both connected to Amplify and deployed automatically on push: `dev` (day-to-day work) and `main` (stable, used for the demo video). Merge `dev` → `main` only when a full flow works.
+Git: two branches, both connected to Amplify and deployed automatically on push: `dev` (day-to-day work) and `main` (stable, used for the demo video). Merge `dev` → `main` after each step once `npm run build` passes (current flow: §13).
 **AWS:** the **new AWS Amplify** (console path `amplifygen3`) — _not_ Amplify Gen 2. Next.js app + Amplify backend (Postgres, Auth, data API), deployed by **git push** from the Amplify console, in **ap-southeast-2 (Sydney)**. No AWS CLI, no IAM users, no CloudShell, no `ampx`. SMS and calls go through **Twilio**. Bedrock spend is capped at **$50** (§8.5).
 **Every Claude Code session starts with:** "Read SPEC.md and CLAUDE.md. Today's task: <one item from §12>." The two "journeys" (Plan = before the night, Night = during the night) are now **modules**, not people — they keep the code organised and make it easy to hand Claude Code one module at a time.
 
@@ -91,7 +91,7 @@ Docs Claude Code must read before changing backend code (all under `https://docs
 1. The Amplify app **afterparty** (Sydney) is connected to `rubberducky555/Afterparty`. Framework: **Next.js**. Build settings come from `amplify.jsonc`, which overrides the console: install `npm ci`, build `npx @aws-amplifygen3/adapter-nextjs` (the Amplify adapter runs `next build`), output `.amplify`. Check that the old Gen 2 `pipeline-deploy` command is gone from the console build settings. Node ≥ 22.12 (SDK requirement, `engines` in `package.json`).
 2. The backend is turned on **once in the console** (**Add data and auth**). A git push does **not** create a backend, even with the `backend` block committed in `amplify.jsonc` (the block only holds settings, e.g. `backend.auth`). After that, **each push** applies new migrations (`migrations/<14-digit UTC timestamp>_<description>.sql`, in name order), then builds and deploys the site — usually in about a minute. Deployments set `AMPLIFY_BACKEND_URL` and `AMPLIFY_BACKEND_PUBLISHABLE_KEY` (not secrets) for the build and runtime.
 3. Environments: `main` → **production**, `dev` (and any other branch) → **preview**. Each Git branch gets its own backend branch with its own database and users.
-4. **Testing:** UI layout locally with `npm run dev` — but it gets **no backend** (no URL/key; the local backend only runs via `aws amplifygen3 local run`, which we don't use). So login, data, route handlers with `service_role`, Twilio and Bedrock are all tested on the `dev` preview deployment.
+4. **Testing:** UI layout locally with `npm run dev` — but it gets **no backend** (no URL/key; the local backend only runs via `aws amplifygen3 local run`, which we don't use). So login, data, route handlers with `service_role`, Twilio and Bedrock are all tested on a deployed site (§13).
 5. Never run `aws`, `aws amplifygen3`, `ampx` or `npm create` commands — no CLI credentials exist.
 
 ---
@@ -555,9 +555,9 @@ Group "NYE @ Hauz Khas", venue Hauz Khas Village, night start 2026-12-31T20:00+0
 
 **Dec 18 (today)**
 
-1. [ ] Skeleton on the new Amplify: Next.js (pages carried over from the Vite skeleton), Gen 2 files removed, `amplify.jsonc` + backend on, first migration (§6), sign-up/sign-in working on the deployed `main` and `dev`
-2. [ ] Profile page (incl. safety mode, emergency contact) + `/api/places`
-3. [ ] Create group, invites, join (friends-of-friends depth rules)
+1. [x] Skeleton on the new Amplify: Next.js (pages carried over from the Vite skeleton), Gen 2 files removed, `amplify.jsonc` + backend on, first migration (§6), sign-up/sign-in working on the deployed `main` and `dev`
+2. [x] Profile page (incl. safety mode, emergency contact) + `/api/places`
+3. [x] Create group, invites, join (friends-of-friends depth rules)
 4. [ ] `/api/dev/seed` + Live tab (5 s polling) + reached / late
 5. [ ] Escalation: night/start → tick (§8.4) → **Twilio SMS**; console Lambda + Scheduler; demo mode
 
@@ -566,3 +566,66 @@ Group "NYE @ Hauz Khas", venue Hauz Khas Village, night start 2026-12-31T20:00+0
 **Dec 20** 12. [ ] Merge to `main`, full Riya scenario on two phones (rubberducky + kodes) in demo mode 13. [ ] UI/UX polish, writeup (incl. future work + DLT note), demo video < 3 min; submit before midnight
 
 **Cut order if behind:** 11 Planner chat → form only; 10 Rides → simple "who's driving" list; 9 Crowd pulse → static mock from seed data. Never cut 4, 5, 7 — they are the women's-safety story.
+
+---
+
+## 13. Progress
+
+_Last updated Dec 19, 2026. Update this section at the end of every step._
+
+### Done
+
+Steps 1–3 of §12 are built and merged into `main`. **Next: step 4** (`/api/dev/seed` + Live tab with 5 s polling + reached / late).
+
+| Step | What exists | Main files |
+| ---- | ----------- | ---------- |
+| 1. Skeleton | Next.js App Router, `amplify.jsonc`, first migration (§6 tables, grants, RLS), email + password sign-up / sign-in / sign-out | `src/app/login/`, `src/lib/backend.ts`, `src/lib/backend.server.ts`, `migrations/` |
+| 2. Profile | `/profile` (home search, emergency contact, consents, Safety mode), `/api/places` with offline fallback, redirect to `/profile` until name + home are set | `src/app/profile/`, `src/app/api/places/`, `data/places_delhi.json`, `src/lib/auth.ts`, `src/lib/types.ts` |
+| 3. Groups | Create group, invite links, join, depth rules (§8.6), home page cards, basic Plan tab (members, invite link, creator switch, remove) | `src/app/api/groups/`, `src/app/api/invites/`, `src/lib/groups.server.ts`, `src/components/PlanTab.tsx` |
+| UI base | Neutral design tokens (light + dark) and shared components; the real palette comes later | `src/app/globals.css`, `src/components/ui/`, `src/components/PlaceSearch.tsx` |
+
+Still placeholders: Rides tab, Live tab, `/plan`, `/s/[token]`, `/dev`. The Plan tab has no leave-by times, buddies, CrowdCard, "Recompute" or "Start the night" yet.
+
+### Deploy flow
+
+1. Work and commit on `dev`; `npm run build` must pass.
+2. Merge `dev` into `main` and push. Amplify applies new migrations, then builds and deploys. Claude Code pushes only when asked.
+3. Test the deployed site in an **incognito window**, so no old session or cookie affects the result. For two accounts, use two separate browsers or profiles: incognito windows of one browser share cookies.
+
+**Skew protection is off.** It is an environment setting in Amplify, not in this repo. When on (the default), a page that is already open stays on the deployment that served it until it is reloaded, for up to 24 h. New environments start with it on.
+
+`main` (production) and `dev` (preview) have **separate databases and users**: an account or group made on one doesn't exist on the other.
+
+### Gotchas
+
+**UI**
+
+- **Token naming clash:** never name a spacing token `--spacing-xs…xl`. Tailwind v4 then resolves `max-w-md` to the spacing value instead of 28rem, and pages collapse into a thin column. Our keys are `--spacing-space-*` → `p-space-md`, `gap-space-sm`.
+- A theme variable must not share its name with the raw token it points to (it would refer to itself). Raw radius tokens are therefore `--corner-*`.
+
+**Auth**
+
+- **Auth cookie:** on a deployed site the backend is on another host, so the SDK keeps the session in the browser and route handlers can't see it by default. `src/lib/backend.ts` sets `sessionStore: 'cookie'`, and `getUser()` in `src/lib/auth.ts` reads that cookie. Keep both on the same backend URL: the cookie name comes from it. Symptom when this breaks: the UI looks signed in, but API routes return 401 "Sign in first."
+- That cookie is not HTTP-only, so never log request cookies.
+- A `backend.auth` block in `amplify.jsonc` replaces the defaults, so keep `emailAndPassword.enabled: true`.
+
+**Database**
+
+- **Migrations naming:** `migrations/<14-digit UTC timestamp>_<description>.sql`. A new file must sort after every applied one. Never edit, rename or delete an applied file (the next deploy fails); add a new one. The first is `20261218000000_init_schema.sql`.
+- User ids are `text` (`auth.uid()` returns text); group and ride ids are `uuid`. Comparing a `uuid` column with `auth.uid()` fails.
+- A new table needs RLS on, policies **and** grants in the same migration. Missing policy → empty result with no error; missing grant → `permission denied`.
+- `profiles` uses column-level grants: a new column the browser writes needs its own grant. `id` can't be updated, so save with update-then-insert, not `upsert`.
+- A policy on `members` can't query `members` (infinite recursion); use `private.my_group_ids()`.
+
+**Server and AWS**
+
+- **`service_role` comes from the app's AWS role.** There is no secret key to set: `serverBackend()` signs requests with the environment's IAM role. It bypasses RLS, so check the user first.
+- Keep AWS SDK imports in server-only files. Even a dynamic import in a file that browser code uses breaks the build (`node:fs`), which is why `backend.server.ts` is separate.
+- The default **scoped** permission mode blocks AWS services that have no connected integration. Amazon Location then falls back to the offline list. Bedrock (step 11) needs its Amplify integration or full permissions.
+- A git push never creates a backend; it is turned on once in the console.
+- Don't set your own variables with the names Amplify sets (`AMPLIFY_BACKEND_URL`, `AMPLIFY_APP_URL`, …): the deploy fails.
+
+**Local work**
+
+- **No local backend:** it needs the Amplify CLI, which we don't use. `npm run dev` shows "Backend not configured", and signed-in pages don't render. Test anything with data on the deployed site.
+- Headless Chrome doesn't go below about 500 px wide, so phone screenshots come out cropped. Load the page in a 390 px iframe instead.
