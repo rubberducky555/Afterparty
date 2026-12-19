@@ -13,7 +13,7 @@ export function Select({
       <span className="text-sm font-medium">{label}</span>
       <select
         className={cn(
-          "w-full rounded-md border border-border bg-background p-space-sm text-text disabled:opacity-50",
+          "min-h-11 w-full rounded-md border border-control bg-background p-space-sm text-text disabled:opacity-50",
           className,
         )}
         {...props}

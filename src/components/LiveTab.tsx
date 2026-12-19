@@ -10,7 +10,7 @@ import { CrowdCard } from "./CrowdCard";
 import { FakeCall } from "./FakeCall";
 import { SosButton } from "./SosButton";
 import { StartNight } from "./StartNight";
-import { Button, buttonClass, Card, cn, StatusChip } from "./ui";
+import { Button, buttonClass, Card, CheckIcon, cn, PhoneIcon, StatusChip } from "./ui";
 
 const POLL_MS = 5000;
 const TICK_MS = 30_000;
@@ -176,8 +176,8 @@ export default function LiveTab({ groupId }: { groupId: string }) {
 
   const emergencyNumber = process.env.NEXT_PUBLIC_EMERGENCY_NUMBER?.trim() || "112";
   const sosFallback = (
-    <a href={`tel:${encodeURIComponent(emergencyNumber)}`} className={buttonClass({ variant: "danger", block: true })}>
-      SOS: call {emergencyNumber}
+    <a href={`tel:${encodeURIComponent(emergencyNumber)}`} className={buttonClass({ variant: "sos", block: true })}>
+      <PhoneIcon /> SOS: call {emergencyNumber}
     </a>
   );
 
@@ -213,8 +213,8 @@ export default function LiveTab({ groupId }: { groupId: string }) {
       )}
 
       {allHome && (
-        <Card role="status" className="border-success">
-          <h2 className="text-lg font-semibold text-success">Everyone&apos;s home ✓</h2>
+        <Card role="status" tone="success">
+          <h2 className="text-lg font-semibold text-success"><CheckIcon /> Everyone&apos;s home</h2>
           <p>
             {home.length}/{members.length} home safe{lastReachedAt && ` by ${formatTimeIst(lastReachedAt)}`}
           </p>
@@ -228,7 +228,7 @@ export default function LiveTab({ groupId }: { groupId: string }) {
       <CrowdCard groupId={groupId} refreshKey={crowdTick} />
 
       {mine && mine.escalation_step > 0 && mine.status !== "reached" && (
-        <Card role="alert" className="border-warning">
+        <Card role="alert" tone="warning">
           <h2 className="text-lg font-semibold text-warning">Reached home?</h2>
           <p>
             Tap Reached or Late +{LATE_MINUTES}
@@ -239,11 +239,17 @@ export default function LiveTab({ groupId }: { groupId: string }) {
 
       <Card className="flex flex-col gap-space-sm">
         {mine?.status === "reached" ? (
-          <p className="text-success">You&apos;re checked in as home ✓</p>
+          <p className="text-success"><CheckIcon /> You&apos;re checked in as home</p>
         ) : (
           <>
-            <Button block onClick={() => act("reached")} disabled={!mine || busy !== null}>
-              {busy === "reached" ? "Saving…" : "Reached ✓"}
+            <Button size="lg" block onClick={() => act("reached")} disabled={!mine || busy !== null}>
+              {busy === "reached" ? (
+                "Saving…"
+              ) : (
+                <>
+                  <CheckIcon /> Reached
+                </>
+              )}
             </Button>
             <Button variant="secondary" block onClick={() => act("late")} disabled={!mine || busy !== null}>
               {busy === "late" ? "Saving…" : `Late +${LATE_MINUTES}`}
@@ -302,7 +308,7 @@ export default function LiveTab({ groupId }: { groupId: string }) {
                 {mine && m.user_id !== me && m.status !== "reached" && (
                   <Button
                     variant="secondary"
-                    className="px-space-sm py-space-xs text-xs"
+                    size="sm"
                     disabled={busy !== null}
                     onClick={() => vouch(m.user_id, m.name || "member")}
                   >

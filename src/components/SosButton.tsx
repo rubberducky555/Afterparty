@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { api } from "@/lib/api";
-import { Button, buttonClass } from "./ui";
+import { Button, buttonClass, PhoneIcon } from "./ui";
 
 type SosResponse = {
   ok: boolean;
@@ -101,8 +101,8 @@ export function SosButton({
 
   return (
     <div className="flex flex-col gap-space-xs">
-      <Button variant="danger" block onClick={triggerSos} disabled={disabled || busy}>
-        {busy ? "Sending SOS…" : `SOS: alert & call ${EMERGENCY_NUMBER}`}
+      <Button variant="sos" block onClick={triggerSos} disabled={disabled || busy}>
+        <PhoneIcon /> {busy ? "Sending SOS…" : `SOS: alert & call ${EMERGENCY_NUMBER}`}
       </Button>
       {hasActiveShare && (
         <Button variant="secondary" block onClick={revokeShares} disabled={revoking}>
@@ -119,8 +119,8 @@ export function SosButton({
           <p role="alert" className="text-sm text-danger">
             {error}
           </p>
-          <a href={`tel:${encodeURIComponent(EMERGENCY_NUMBER)}`} className={buttonClass({ variant: "danger", block: true })}>
-            Call {EMERGENCY_NUMBER} directly
+          <a href={`tel:${encodeURIComponent(EMERGENCY_NUMBER)}`} className={buttonClass({ variant: "sos", block: true })}>
+            <PhoneIcon /> Call {EMERGENCY_NUMBER} directly
           </a>
         </div>
       )}

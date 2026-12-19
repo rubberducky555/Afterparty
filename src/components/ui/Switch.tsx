@@ -16,7 +16,7 @@ export function Switch({
   disabled?: boolean;
 }) {
   return (
-    <label className={cn("flex items-start justify-between gap-space-md py-space-sm", disabled && "opacity-50")}>
+    <label className={cn("flex min-h-11 items-start justify-between gap-space-md py-space-sm", disabled && "opacity-50")}>
       <span>
         <span className="block">{label}</span>
         {hint && <span className="block text-sm text-muted">{hint}</span>}
@@ -33,9 +33,9 @@ export function Switch({
         <span
           aria-hidden
           className={cn(
-            "h-6 w-11 rounded-full border border-border transition-colors",
-            "peer-focus-visible:outline-2 peer-focus-visible:outline-primary",
-            checked ? "bg-primary" : "bg-surface",
+            "h-6 w-11 rounded-full border transition-colors",
+            "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary",
+            checked ? "border-primary bg-primary" : "border-control bg-background",
           )}
         />
         <span

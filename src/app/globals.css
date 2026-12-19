@@ -1,21 +1,29 @@
 @import "tailwindcss";
 
 /*
- * Design tokens. Neutral placeholder values: the real palette replaces these later.
+ * Design tokens. Palette "Porch Light": warm brown-black with a lamp-cream primary (docs/DESIGN.md).
+ * Text colours are at least 4.5:1 on background, surface and raised; control outlines at least 3:1.
+ * `border` is decorative only: use `control` for the outline of inputs and switches.
+ * `sos` is only for SOS and calling the emergency number.
  * Components use only the token classes mapped in @theme below (see CLAUDE.md).
  */
 :root {
   /* colours — light */
-  --background: #ffffff;
-  --surface: #f4f4f5;
-  --text: #18181b;
-  --muted: #71717a;
-  --border: #d4d4d8;
-  --primary: #27272a;
-  --on-primary: #fafafa;
-  --success: #15803d;
-  --warning: #b45309;
-  --danger: #b91c1c;
+  --background: #fbf6ee;
+  --surface: #ffffff;
+  --raised: #f3eadd;
+  --text: #2a1f18;
+  --muted: #6b5c4f;
+  --border: #e2d5c4;
+  --control: #8f7d6b;
+  --primary: #5a3a22;
+  --on-primary: #fff8ec;
+  --info: #1f5f94;
+  --success: #1f6b3a;
+  --warning: #854d00;
+  --danger: #a8321f;
+  --sos: #b92f23;
+  --on-sos: #ffffff;
 
   /* radius */
   --corner-sm: 0.25rem;
@@ -33,16 +41,21 @@
 @media (prefers-color-scheme: dark) {
   :root {
     /* colours — dark */
-    --background: #09090b;
-    --surface: #18181b;
-    --text: #f4f4f5;
-    --muted: #a1a1aa;
-    --border: #3f3f46;
-    --primary: #e4e4e7;
-    --on-primary: #18181b;
-    --success: #4ade80;
-    --warning: #fbbf24;
-    --danger: #f87171;
+    --background: #17120f;
+    --surface: #231c18;
+    --raised: #30271f;
+    --text: #f8f1e7;
+    --muted: #bdafa0;
+    --border: #43382f;
+    --control: #8a7969;
+    --primary: #f5ddb5;
+    --on-primary: #2a1d10;
+    --info: #8cc4f0;
+    --success: #86d39b;
+    --warning: #f2b84b;
+    --danger: #ff9c8a;
+    --sos: #cf3f32;
+    --on-sos: #ffffff;
   }
 }
 
@@ -54,14 +67,27 @@
 @theme inline {
   --color-background: var(--background);
   --color-surface: var(--surface);
+  --color-raised: var(--raised);
   --color-text: var(--text);
   --color-muted: var(--muted);
   --color-border: var(--border);
+  --color-control: var(--control);
   --color-primary: var(--primary);
   --color-on-primary: var(--on-primary);
+  --color-info: var(--info);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-danger: var(--danger);
+  --color-sos: var(--sos);
+  --color-on-sos: var(--on-sos);
+
+  /* fonts are loaded in layout.tsx */
+  --font-sans: var(--font-figtree), system-ui, sans-serif;
+  --font-display: var(--font-bricolage), system-ui, sans-serif;
+
+  /* 13 px is the smallest text; countdown is for the one big time on a screen */
+  --text-xs: 0.8125rem;
+  --text-countdown: 1.75rem;
 
   --radius-sm: var(--corner-sm);
   --radius-md: var(--corner-md);
@@ -87,5 +113,14 @@
     background: var(--background);
     color: var(--text);
     min-height: 100dvh;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-bricolage), system-ui, sans-serif;
+  }
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
   }
 }

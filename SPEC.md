@@ -599,7 +599,7 @@ Steps 1–3 of §12 are built, merged into `main` and **tested live**: login, pr
 | 8 (partial). Vouch "With me" | `POST /api/groups/[id]/vouch/[userId]`: marks two members as together, extends both non-reached deadlines by `VOUCH_MINUTES` (default `30`), resets escalation, sets `on_the_way`, logs `vouch` event with both names; compact **With me** button on Live tab member rows | `src/app/api/groups/[id]/vouch/[userId]/`, `src/components/LiveTab.tsx` |
 | 8 (partial). Need a ride | `POST /api/groups/[id]/need-ride`: logs `need_ride` event visible on Live feed and Rides tab ("Need a ride" card, clears once reached/joined), SMSes car drivers with free seats (SIDs / `sms_failed`) | `src/app/api/groups/[id]/need-ride/`, `src/components/LiveTab.tsx`, `src/components/RidesTab.tsx` |
 | 8 (partial). Cab + live location | "I'm in a cab" form (`POST /api/groups/[id]/cab`: plate + optional driver name, hashed share link, SMS buddy + consented emergency contact with SIDs/`sms_failed`), opt-in live location (`POST`/`DELETE /api/groups/[id]/location`: latest point + timestamp only, requires `consent_location`, stops + clears on Stop/Reached), TTL + stale "last seen X min ago" indicator on both Live tab and `/s/[token]`, permission-denied handling | `src/lib/location.ts`, `src/app/api/groups/[id]/cab/`, `…/location/`, `src/components/CabAndLocation.tsx`, `src/components/LiveTab.tsx`, `src/components/ShareView.tsx` |
-| UI base | Neutral design tokens (light + dark) and shared components; the real palette comes later | `src/app/globals.css`, `src/components/ui/`, `src/components/PlaceSearch.tsx` |
+| 13 (phase 1 of 6). UI base | "Porch Light" palette (dark + light), Bricolage Grotesque + Figtree, new tokens (`raised`, `control`, `info`, `sos`), 44 px controls, status chips with icons (`reached` shows "Home", `escalated` shows "Not heard from"), `sos` button variant, `Tabs`, `OptionButton`, icons. Phases are in `docs/DESIGN.md`; **next: phase 2** (app shell) | `docs/DESIGN.md`, `src/app/globals.css`, `src/app/layout.tsx`, `src/components/ui/` |
 
 All core flows built; remaining work is live-testing on deployed Amplify (with the two migrations) and final UI/UX polish.
 
@@ -647,6 +647,9 @@ All core flows built; remaining work is live-testing on deployed Amplify (with t
 **UI**
 
 - **Token naming clash:** never name a spacing token `--spacing-xs…xl`. Tailwind v4 then resolves `max-w-md` to the spacing value instead of 28rem, and pages collapse into a thin column. Our keys are `--spacing-space-*` → `p-space-md`, `gap-space-sm`.
+- `cn` only joins classes, so a class passed in can lose to the component's own. Use props instead: `Card` `tone` / `padding`, `Button` `variant` / `size`.
+- The `sos` colour is only for SOS and calling the emergency number. Other destructive buttons use `danger`.
+- **Open, needs the backend:** `escalated` is only set for members who allowed emergency messages (`src/lib/escalation.ts`), so the status itself hints at their consent.
 - A theme variable must not share its name with the raw token it points to (it would refer to itself). Raw radius tokens are therefore `--corner-*`.
 
 **Auth**

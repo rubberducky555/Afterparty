@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
-import { Button, Card, Input, cn } from "@/components/ui";
+import { Button, Card, Input, Tabs } from "@/components/ui";
 import { backend, getMyProfile, needsProfileSetup } from "@/lib/backend";
 import { afterAuthPath, currentNext } from "@/lib/nav";
 
@@ -92,24 +92,21 @@ export default function LoginPage() {
       {signedInAs !== null && (
         <Card className="text-sm">
           Signed in as <b>{signedInAs}</b>.{" "}
-          <Button variant="ghost" className="p-0" onClick={signOut}>
+          <Button variant="ghost" size="sm" onClick={signOut}>
             Sign out
           </Button>
         </Card>
       )}
 
-      <div className="flex border-b border-border">
-        {(["signIn", "signUp"] as const).map((m) => (
-          <button
-            key={m}
-            type="button"
-            onClick={() => setMode(m)}
-            className={cn("flex-1 py-space-sm", mode === m ? "border-b-2 border-primary font-semibold" : "text-muted")}
-          >
-            {m === "signIn" ? "Sign in" : "Sign up"}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        label="Sign in or sign up"
+        tabs={[
+          { value: "signIn", label: "Sign in" },
+          { value: "signUp", label: "Sign up" },
+        ]}
+        value={mode}
+        onChange={setMode}
+      />
 
       <form onSubmit={onSubmit} className="flex flex-col gap-space-sm">
         {mode === "signUp" && (

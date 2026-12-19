@@ -7,7 +7,7 @@ import { loadPairingConfig } from "@/lib/pairingConfig";
 import { formatIst, formatTimeIst, istLocalToIso } from "@/lib/time";
 import { CrowdCard } from "./CrowdCard";
 import { StartNight } from "./StartNight";
-import { Button, Card, Input, Switch } from "./ui";
+import { Button, Card, CheckIcon, Input, Switch } from "./ui";
 
 const WOMEN_COACH_HINT = loadPairingConfig().womenCoachHintText;
 
@@ -219,8 +219,9 @@ export default function PlanTab({ groupId, onStarted }: { groupId: string; onSta
                 </span>
                 {isCreator && m.user_id !== group.created_by && (
                   <Button
-                    variant="secondary"
-                    className="shrink-0 text-danger"
+                    variant="danger"
+                    size="sm"
+                    className="shrink-0"
                     disabled={busy === `remove:${m.user_id}`}
                     onClick={() => remove(m)}
                   >
@@ -242,7 +243,7 @@ export default function PlanTab({ groupId, onStarted }: { groupId: string; onSta
             <Button block onClick={copyInvite} disabled={busy === "invite"}>
               {busy === "invite" ? "…" : "Copy my invite link"}
             </Button>
-            {copied && <p className="text-sm text-success">Copied ✓</p>}
+            {copied && <p className="text-sm text-success"><CheckIcon /> Copied</p>}
             {link && <Input readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label="Invite link" />}
           </>
         )}

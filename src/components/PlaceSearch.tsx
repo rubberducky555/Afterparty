@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import type { Place } from "@/lib/types";
-import { Card, Input } from "./ui";
+import { Card, CheckIcon, Input, OptionButton } from "./ui";
 
 type PlacesResponse = { source: "location" | "fallback"; places: Place[] };
 
@@ -63,8 +63,8 @@ export function PlaceSearch({
     <div className="flex flex-col gap-space-xs">
       <span className="text-sm font-medium">{label}</span>
       {value && (
-        <Card className="p-space-sm text-sm">
-          <span className="text-success">✓</span> {value.label}{" "}
+        <Card padding="sm" className="text-sm">
+          <CheckIcon className="text-success" /> {value.label}{" "}
           <span className="text-muted">
             ({value.lat.toFixed(4)}, {value.lng.toFixed(4)})
           </span>
@@ -81,9 +81,9 @@ export function PlaceSearch({
         <ul className="divide-y divide-border rounded-md border border-border bg-surface">
           {results.map((p) => (
             <li key={`${p.label}-${p.lat}-${p.lng}`}>
-              <button type="button" className="w-full p-space-sm text-left" onClick={() => pick(p)}>
+              <OptionButton onClick={() => pick(p)}>
                 {p.label}
-              </button>
+              </OptionButton>
             </li>
           ))}
         </ul>

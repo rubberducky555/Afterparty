@@ -12,8 +12,8 @@ export function Input({
   const field = (
     <input
       className={cn(
-        "w-full rounded-md border border-border bg-background p-space-sm text-text placeholder:text-muted",
-        error ? "border-danger" : null,
+        "min-h-11 w-full rounded-md border bg-background p-space-sm text-text placeholder:text-muted disabled:opacity-50",
+        error ? "border-danger" : "border-control",
         className,
       )}
       aria-invalid={error ? true : undefined}

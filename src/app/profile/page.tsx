@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { PlaceSearch } from "@/components/PlaceSearch";
-import { Button, Card, Input, Switch } from "@/components/ui";
+import { Button, Card, CheckIcon, Input, Switch } from "@/components/ui";
 import { getMyProfile, saveMyProfile } from "@/lib/backend";
 import { currentNext } from "@/lib/nav";
 import type { Profile } from "@/lib/types";
@@ -169,9 +169,9 @@ export default function ProfilePage() {
         </div>
 
         {error && <p className="text-sm text-danger">{error}</p>}
-        {saved && <p className="font-semibold text-success">Saved ✓</p>}
+        {saved && <p className="font-semibold text-success"><CheckIcon /> Saved</p>}
 
-        <Button type="submit" block disabled={saving} className="py-space-md">
+        <Button type="submit" block size="lg" disabled={saving}>
           {saving ? "Saving…" : "Save"}
         </Button>
         {saved && (

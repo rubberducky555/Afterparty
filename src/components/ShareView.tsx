@@ -102,7 +102,7 @@ export function ShareView({ token }: { token: string }) {
   if (state.kind === "unavailable") {
     return (
       <main className="mx-auto flex max-w-md flex-col gap-space-md p-space-md">
-        <Card role="status" className="flex flex-col gap-space-sm border-warning">
+        <Card role="status" tone="warning" className="flex flex-col gap-space-sm">
           <h1 className="text-xl font-semibold text-warning">Link expired or revoked</h1>
           <p className="text-sm">{state.message}</p>
           <p className="text-sm text-muted">
@@ -116,7 +116,7 @@ export function ShareView({ token }: { token: string }) {
   if (state.kind === "error") {
     return (
       <main className="mx-auto flex max-w-md flex-col gap-space-md p-space-md">
-        <Card role="alert" className="flex flex-col gap-space-sm border-danger">
+        <Card role="alert" tone="danger" className="flex flex-col gap-space-sm">
           <h1 className="text-xl font-semibold">Emergency share</h1>
           <p className="text-sm text-danger">{state.message}</p>
         </Card>

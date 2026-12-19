@@ -1,7 +1,10 @@
 export { Button, buttonClass } from "./Button";
 export { Card } from "./Card";
 export { Input } from "./Input";
+export { OptionButton } from "./OptionButton";
 export { Select } from "./Select";
 export { StatusChip } from "./StatusChip";
 export { Switch } from "./Switch";
+export { Tabs } from "./Tabs";
+export { ArrowIcon, BellIcon, CheckIcon, CircleIcon, ClockIcon, PhoneIcon } from "./icons";
 export { cn } from "./cn";

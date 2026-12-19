@@ -5,6 +5,7 @@ import { backend } from "@/lib/backend";
 import LiveTab from "./LiveTab";
 import PlanTab from "./PlanTab";
 import RidesTab from "./RidesTab";
+import { Tabs } from "./ui";
 
 const TABS = ["Plan", "Rides", "Live"] as const;
 type Tab = (typeof TABS)[number];
@@ -28,18 +29,7 @@ export default function GroupTabs({ groupId, initialTab }: { groupId: string; in
 
   return (
     <main>
-      <nav className="flex border-b">
-        {TABS.map((t) => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => setTab(t)}
-            className={`flex-1 py-3 ${tab === t ? "border-b-2 border-primary font-semibold" : "text-muted"}`}
-          >
-            {t}
-          </button>
-        ))}
-      </nav>
+      <Tabs label="Group" tabs={TABS.map((t) => ({ value: t, label: t }))} value={tab} onChange={setTab} />
       {!tab && <p className="p-space-md text-muted">Loading…</p>}
       {tab === "Plan" && <PlanTab groupId={groupId} onStarted={() => setTab("Live")} />}
       {tab === "Rides" && <RidesTab groupId={groupId} />}
