@@ -22,6 +22,7 @@ export interface RouteLeg {
   to: string;
   departAt?: string;
   durationMin: number;
+  hint?: string;
 }
 
 export interface Member {
@@ -35,6 +36,8 @@ export interface Member {
     mode: "metro" | "cab" | "car";
     legs: RouteLeg[];
     durationMin: number;
+    source?: "location" | "estimate";
+    notes?: string[];
   };
   leaveBy?: string;
   expectedHome?: string;
