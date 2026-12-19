@@ -2,6 +2,7 @@
 // Returns ONLY places returned by the API — never invents places or hours.
 import "server-only";
 import { GeoPlacesClient, SearchNearbyCommand } from "@aws-sdk/client-geo-places";
+import { fromNodeProviderChain } from "@aws-sdk/credential-providers";
 import {
   SAFE_SPOT_CATEGORIES,
   SAFE_SPOTS_LIMIT_PER_CATEGORY,
@@ -29,7 +30,8 @@ const cache = new Map<string, CacheEntry>();
 function getGeoClient(): GeoPlacesClient {
   if (!geoClient) {
     const region = process.env.AWS_GEO_REGION?.trim() || DEFAULT_GEO_REGION;
-    geoClient = new GeoPlacesClient({ region });
+    // Match backend.server.ts: explicitly use the Node provider chain for Amplify SSR execution roles.
+    geoClient = new GeoPlacesClient({ region, credentials: fromNodeProviderChain() });
   }
   return geoClient;
 }
@@ -70,6 +72,13 @@ export class SafeSpotsApiError extends Error {
 function toFriendlyGeoError(err: unknown): SafeSpotsApiError {
   const e = err as { name?: string; message?: string; $metadata?: { httpStatusCode?: number } };
   const name = e?.name ?? "UnknownError";
+  if (name === "CredentialsProviderError") {
+    return new SafeSpotsApiError(
+      503,
+      "geo_credentials_missing",
+      "Nearby places search isn't configured with AWS credentials in this environment yet (check Amplify environment permissions for Amazon Location).",
+    );
+  }
   if (name === "AccessDeniedException" || e?.$metadata?.httpStatusCode === 403) {
     return new SafeSpotsApiError(
       503,
