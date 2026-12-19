@@ -25,7 +25,7 @@ export default function GroupTabs({ groupId }: { groupId: string }) {
           </button>
         ))}
       </nav>
-      {tab === "Plan" && <PlanTab groupId={groupId} />}
+      {tab === "Plan" && <PlanTab groupId={groupId} onStarted={() => setTab("Live")} />}
       {tab === "Rides" && <RidesTab groupId={groupId} />}
       {tab === "Live" && <LiveTab groupId={groupId} />}
     </main>

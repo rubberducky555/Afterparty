@@ -4,10 +4,11 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { backend, myUserId, type GroupRow, type MemberRow } from "@/lib/backend";
 import { formatIst } from "@/lib/time";
+import { StartNight } from "./StartNight";
 import { Button, Card, Input, Switch } from "./ui";
 
 /** Plan tab (SPEC §5, basic): venue, members with "invited by", my invite link, creator controls. */
-export default function PlanTab({ groupId }: { groupId: string }) {
+export default function PlanTab({ groupId, onStarted }: { groupId: string; onStarted: () => void }) {
   const [me, setMe] = useState<string | null>(null);
   const [group, setGroup] = useState<GroupRow | null>(null);
   const [members, setMembers] = useState<MemberRow[]>([]);
@@ -124,6 +125,8 @@ export default function PlanTab({ groupId }: { groupId: string }) {
           {group.night_start && ` · ${formatIst(group.night_start)}`}
         </p>
       </div>
+
+      {group.status === "planning" && <StartNight groupId={groupId} isCreator={isCreator} onStarted={onStarted} />}
 
       <Card className="flex flex-col gap-space-sm">
         <h3 className="font-semibold">Members ({members.length})</h3>

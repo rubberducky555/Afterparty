@@ -5,7 +5,9 @@ import { useEffect, useState } from "react";
 import { Button, buttonClass, Card, Select } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 
-type Status = { demoMode: boolean; seats: { key: string; label: string }[] };
+type Status = { demoMode: boolean; seats: { key: string; label: string }[]; groupId: string | null };
+type Tick = { liveGroups: number; due: number; actions: { memberId: string; action: string; sent: number; failed: number }[]; errors: number };
+type Busy = "seed" | "reach" | "tick";
 
 /** Where to go to fix an error, by error code. */
 const FIX_LINK: Record<string, { href: string; text: string }> = {
@@ -18,8 +20,9 @@ export default function DevPage() {
   const [status, setStatus] = useState<Status | null>(null);
   const [seat, setSeat] = useState("");
   const [groupId, setGroupId] = useState<string | null>(null);
+  const [tick, setTick] = useState<Tick | null>(null);
   const [reached, setReached] = useState<number | null>(null);
-  const [busy, setBusy] = useState<"seed" | "reach" | null>(null);
+  const [busy, setBusy] = useState<Busy | null>(null);
   const [error, setError] = useState<{ code: string; message: string } | null>(null);
 
   useEffect(() => {
@@ -31,10 +34,11 @@ export default function DevPage() {
       .catch((e: Error) => setError({ code: "error", message: e.message }));
   }, []);
 
-  async function run(what: "seed" | "reach", action: () => Promise<void>) {
+  async function run(what: Busy, action: () => Promise<void>) {
     setBusy(what);
     setError(null);
     setReached(null);
+    setTick(null);
     try {
       await action();
     } catch (e) {
@@ -52,6 +56,11 @@ export default function DevPage() {
   const reachFakes = () =>
     run("reach", async () => {
       setReached((await api<{ reached: number }>("/api/dev/reach-fakes", { method: "POST" })).reached);
+    });
+
+  const tickNow = () =>
+    run("tick", async () => {
+      setTick(await api<Tick>(`/api/groups/${status?.groupId}/tick`, { method: "POST" }));
     });
 
   const demoMode = status?.demoMode;
@@ -106,6 +115,34 @@ export default function DevPage() {
           <Link href={`/g/${groupId}`} className={buttonClass({ variant: "secondary", block: true })}>
             Open the demo group
           </Link>
+        )}
+      </Card>
+
+      <Card className="flex flex-col gap-space-sm">
+        <Button variant="secondary" block onClick={tickNow} disabled={!demoMode || busy !== null}>
+          {busy === "tick" ? "Running…" : "Tick now"}
+        </Button>
+        <p className="text-sm text-muted">
+          Runs the next alert for anyone past due in the demo group. Start the night there first.
+        </p>
+        {tick && (
+          <p className="text-sm">
+            {tick.liveGroups === 0
+              ? "The night hasn't started."
+              : tick.actions.length === 0
+                ? "Nothing was due."
+                : `Ran ${tick.actions.length}:`}
+            {tick.errors > 0 && <span className="text-danger"> {tick.errors} failed; see the server logs.</span>}
+          </p>
+        )}
+        {tick && tick.actions.length > 0 && (
+          <ul className="text-sm text-muted">
+            {tick.actions.map((a) => (
+              <li key={a.memberId} className="break-all">
+                {a.memberId}: {a.action} ({a.sent} SMS sent, {a.failed} failed)
+              </li>
+            ))}
+          </ul>
         )}
       </Card>
 

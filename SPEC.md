@@ -383,7 +383,7 @@ Every handler (except the public ones) gets the signed-in user from the request,
 
 | Method | Path                              | Body → Response                                                                             |
 | ------ | --------------------------------- | ------------------------------------------------------------------------------------------- |
-| POST   | `/api/groups/[id]/night/start`    | `{demoMinutes?}` → status `live`; demo mode sets deadlines a few minutes ahead (staggered)  |
+| POST   | `/api/groups/[id]/night/start`    | `{demoMinutes?}` → `{status}`: creator only (any member in demo mode), 409 `already_started`. Resets escalation, deadline = expected home + 15 min (10 in safety mode). Demo mode instead sets deadlines `demoMinutes` (1–30, default 2) apart, Riya's seat first |
 | POST   | `/api/groups/[id]/reached`        | → `{status, reachedAt}`: status `reached`, stop escalation, deactivate share; a repeat tap changes nothing |
 | POST   | `/api/groups/[id]/late`           | `{minutes}` (1–120) → `{status, deadline}`: status `late`, deadline = the later of now and the old deadline, + minutes; reset escalation; 409 `already_reached` |
 | POST   | `/api/groups/[id]/need-ride`      | event + SMS to drivers with free seats                                                      |
@@ -393,11 +393,11 @@ Every handler (except the public ones) gets the signed-in user from the request,
 | POST   | `/api/groups/[id]/cab`            | `{plate, driverName?}` → store cab, SMS buddy + emergency contact, turn on location sharing |
 | GET    | `/api/groups/[id]/crowd`          | → `CrowdPulse`                                                                              |
 | GET    | `/api/share/[token]`              | **public** → `ShareView` or 410                                                             |
-| POST   | `/api/cron/tick`                  | header `x-cron-secret: $CRON_SECRET` → runs §8.4 for all live groups                        |
-| POST   | `/api/groups/[id]/tick`           | signed-in member; runs §8.4 for that group only (fallback if the scheduler isn't set up)    |
+| POST   | `/api/cron/tick`                  | header `x-cron-secret: $CRON_SECRET` (else 401) → runs §8.4 for all live groups → `{liveGroups, due, actions, errors}` |
+| POST   | `/api/groups/[id]/tick`           | signed-in member; runs §8.4 for that group only, same response (fallback if the scheduler isn't set up) |
 | POST   | `/api/dev/seed`                   | `{seat}` → `{groupId}`: only when `DEMO_MODE=true`, else 404. Creates or resets the demo group (status `planning`) and puts the caller in that seat (§10); 409 `profile_required` |
 | POST   | `/api/dev/reach-fakes`            | → `{reached}`: only when `DEMO_MODE=true`, demo group members only. Checks in every fake member |
-| GET    | `/api/dev/status`                 | **public** → `{demoMode, seats}`: whether the running server sees `DEMO_MODE=true` (`seats` empty if not) |
+| GET    | `/api/dev/status`                 | **public** → `{demoMode, seats, groupId}`: whether the running server sees `DEMO_MODE=true` (`seats` empty and `groupId` null if not) |
 
 **Contract between modules:** the Night module only needs `deadline`, `buddy_id`, `ride_id`, `status` on members. Until `compute` exists, use `/api/dev/seed`.
 
@@ -448,9 +448,9 @@ Ticks must be idempotent: update the row with a condition on the old `escalation
 
 **Scheduler setup (console, once, ~10 min):**
 
-1. Lambda → Create function `afterparty-tick`, Node.js 22.x. Paste `scripts/tick-lambda.mjs` (≈10 lines: `fetch(process.env.TICK_URL, { method: 'POST', headers: { 'x-cron-secret': process.env.CRON_SECRET } })`). Env vars `TICK_URL` (`https://<production or preview URL>/api/cron/tick`), `CRON_SECRET`.
+1. Lambda → Create function `afterparty-tick`, Node.js 22.x. Set its timeout to 30 s (the default 3 s is too short). Paste `scripts/tick-lambda.mjs` (≈10 lines: `fetch(process.env.TICK_URL, { method: 'POST', headers: { 'x-cron-secret': process.env.CRON_SECRET } })`). Env vars `TICK_URL` (`https://<production or preview URL>/api/cron/tick`), `CRON_SECRET`.
 2. EventBridge → Scheduler → Create schedule: `rate(1 minute)`, target **Lambda Invoke** → `afterparty-tick`, let it create a new role.
-3. If Lambda or Scheduler can't be created: the Live tab calls `/api/groups/[id]/tick` every 30 s while any member has it open — good enough for the demo.
+3. If Lambda or Scheduler can't be created: the Live tab calls `/api/groups/[id]/tick` every 30 s while any member has it open — good enough for the demo. (Built: it always does this while the group is live, also alongside the scheduler.)
 
 ### 8.5 Planner agent (P1, Bedrock from a route handler)
 
@@ -563,7 +563,7 @@ Group "NYE @ Hauz Khas", venue Hauz Khas Village, night start 2026-12-31T20:00+0
 2. [x] Profile page (incl. safety mode, emergency contact) + `/api/places`
 3. [x] Create group, invites, join (friends-of-friends depth rules)
 4. [x] `/api/dev/seed` + Live tab (5 s polling) + reached / late
-5. [ ] Escalation: night/start → tick (§8.4) → **Twilio SMS**; console Lambda + Scheduler; demo mode
+5. [x] Escalation: night/start → tick (§8.4) → **Twilio SMS**; console Lambda + Scheduler; demo mode
 
 **Dec 19** 6. [ ] `compute`: leave-by times + buddy pairing incl. safety-mode rules + women's-coach hint 7. [ ] Emergency share page + SOS + emergency **voice call** 8. [ ] "I'm in a cab" (plate + driver; photo only if time), vouch, need-a-ride, fake call, morning summary 9. [ ] Crowd pulse + CrowdCard (with seed venue groups) 10. [ ] Rides (sober drivers + cab pools, safety-mode constraints) 11. [ ] Planner chat (Bedrock, within the §8.5 cap) — form fallback first, chat on top
 
@@ -579,7 +579,7 @@ _Last updated Dec 19, 2026. Update this section at the end of every step._
 
 ### Done
 
-Steps 1–3 of §12 are built, merged into `main` and **tested live**: login, profile save + reload, and create group / invite / join with two accounts all passed. Step 4 is built on `dev` and passes `npm run build`, but is **not deployed or tested live yet** (checklist below). **Next: step 5** (escalation).
+Steps 1–3 of §12 are built, merged into `main` and **tested live**: login, profile save + reload, and create group / invite / join with two accounts all passed. Steps 4 and 5 are built on `dev` and pass `npm run build`; their **live tests are still to do** (checklists below). No SMS has been sent through Twilio yet. **Next: step 6** (`compute`).
 
 | Step | What exists | Main files |
 | ---- | ----------- | ---------- |
@@ -587,9 +587,10 @@ Steps 1–3 of §12 are built, merged into `main` and **tested live**: login, pr
 | 2. Profile | `/profile` (home search, emergency contact, consents, Safety mode), `/api/places` with offline fallback, redirect to `/profile` until name + home are set | `src/app/profile/`, `src/app/api/places/`, `data/places_delhi.json`, `src/lib/auth.ts`, `src/lib/types.ts` |
 | 3. Groups | Create group, invite links, join, depth rules (§8.6), home page cards, basic Plan tab (members, invite link, creator switch, remove) | `src/app/api/groups/`, `src/app/api/invites/`, `src/lib/groups.server.ts`, `src/components/PlanTab.tsx` |
 | 4. Live board | `/dev` page, demo group seed / reset with seats, "Mark all fake members reached", Live tab (5 s polling, countdowns, Reached ✓, Late +20, SOS as a plain `tel:112` link, updates feed, all-home banner) | `data/seed_group.json`, `src/lib/demo.server.ts`, `src/lib/profiles.server.ts`, `src/lib/night.server.ts`, `migrations/20261219081410_demo_profiles.sql`, `src/app/api/dev/`, `src/app/api/groups/[id]/reached/`, `…/late/`, `src/app/dev/`, `src/components/LiveTab.tsx` |
+| 5. Escalation | Start the night (Plan + Live tabs), tick (§8.4 steps 1–4), Twilio SMS, cron route, 30 s fallback tick from the Live tab, "Reached home?" banner, "Tick now" on `/dev` | `src/lib/escalation.ts`, `src/lib/twilio.ts`, `src/app/api/groups/[id]/night/start/`, `…/tick/`, `src/app/api/cron/tick/`, `src/components/StartNight.tsx`, `scripts/tick-lambda.mjs` |
 | UI base | Neutral design tokens (light + dark) and shared components; the real palette comes later | `src/app/globals.css`, `src/components/ui/`, `src/components/PlaceSearch.tsx` |
 
-Still placeholders: Rides tab, `/plan`, `/s/[token]`. The Plan tab has no leave-by times, buddies, CrowdCard, "Recompute" or "Start the night" yet.
+Still placeholders: Rides tab, `/plan`, `/s/[token]`. The Plan tab has no leave-by times, buddies, CrowdCard or "Recompute" yet.
 
 ### Step 4 live test
 
@@ -598,6 +599,26 @@ Still placeholders: Rides tab, `/plan`, `/s/[token]`. The Plan tab has no leave-
 3. **Late +20** and **Reached ✓** on one account show on the other within about 5 s.
 4. All-home banner: **Mark all fake members reached** on `/dev`, then tap Reached on both accounts.
 5. Loading again resets everyone's status and timers, and both accounts keep their seats.
+
+### Step 5 live test
+
+**Setup**
+
+1. Amplify console, on the environment being tested: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`, `CRON_SECRET` (secrets), `APP_URL` (the site's `https://` address, no path; without it SMS have no links) and `DEMO_MODE=true`. Then redeploy.
+2. Twilio trial: verify both demo phones and the emergency contact's phone. Profiles of both accounts: phone filled in. Riya's account: emergency contact phone, and emergency SMS allowed.
+
+**Full run (demo mode, about 6 minutes)**
+
+3. Load the demo data as Riya (account A) and Aman (account B). Press **Start the night** on either one. Riya is due in 2 minutes.
+4. Don't tap anything, and keep the Live tab open. About a minute apart (up to 30 s more with the fallback tick): A gets an SMS and the "Reached home?" banner; B gets the buddy SMS and Riya shows Late; B gets the group SMS (Aman drives); the emergency contact gets an SMS with an `/s/…` link and Riya shows Escalated. The link opens a placeholder until step 7.
+5. Each step appears **once** in Updates and as one SMS, even with the board open on both phones. Fake members' steps say "in the app only".
+6. Tap **Reached ✓** on A: no more alerts about Riya. Reload the demo data, start again, let the nudge arrive and tap **Late +20**: the banner goes away and the deadline moves.
+7. A failed SMS shows in Updates as "had an alert SMS that failed" with Twilio's error code (21608 = number not verified on the trial). **"SMS sent" only means Twilio accepted it**: check delivery on the phone and in Twilio's logs, because of the DLT risk (§11).
+
+**Scheduler**
+
+8. Set up the Lambda and the schedule (§8.4). Test the Lambda first: it should log `{"liveGroups":…}`. A 401 means the two `CRON_SECRET` values differ.
+9. Start a night, close every tab, and check that the nudge SMS still arrives. Without the scheduler, alerts only go out while someone has the Live tab open.
 
 ### Deploy flow
 
@@ -637,7 +658,6 @@ Still placeholders: Rides tab, `/plan`, `/s/[token]`. The Plan tab has no leave-
 - The default **scoped** permission mode blocks AWS services that have no connected integration. Amazon Location then falls back to the offline list. Bedrock (step 11) needs its Amplify integration or full permissions.
 - A git push never creates a backend; it is turned on once in the console.
 - Don't set your own variables with the names Amplify sets (`AMPLIFY_BACKEND_URL`, `AMPLIFY_APP_URL`, …): the deploy fails.
-
 - **Environment variables:** console variables reach route handlers at runtime through `process.env` (`environment-variables.md`), so no `.env.production` and no `amplify.jsonc` change. They are set per environment and a change needs a **redeploy**.
 
 **Demo group**
@@ -645,10 +665,15 @@ Still placeholders: Rides tab, `/plan`, `/s/[token]`. The Plan tab has no leave-
 - It has a fixed group id. Fake members have ids `demo-<seat>` and aren't auth users, so they can't have a `profiles` row (foreign key). Their profiles are in `demo_profiles`.
 - The seed leaves the group in `planning`; `night/start` (step 5) makes it `live`.
 
-**For step 5 (escalation)**
+**Escalation**
 
 - Read members' phones, emergency contacts, consents and safety mode only with **`getProfile(db, userId)`** in `src/lib/profiles.server.ts`. It handles real and demo members. Never read `seed_group.json`.
 - **If the phone is null, skip the SMS or call and log only the in-app event** (not `sms_failed`). Fake members and their emergency contacts always have null phones. A real account can also have no phone.
+- A tick **claims** a step (an update conditional on the old `escalation_step` and on still being due) and only then sends. So nothing is sent twice, but if the server dies between the two, that step's SMS is lost and the next step follows on time.
+- If the member hasn't allowed emergency messages, escalation stops after the group alert. The feed says nothing about it, because consent is private.
+- A member with no deadline is never escalated. Outside demo mode deadlines come from `compute` (step 6), so **until then only demo mode escalates**.
+- Twilio's error messages can contain the phone number: only its error code is stored or logged.
+- **For step 7:** the emergency SMS already creates a `shares` row (12 h) and links to `/s/<token>`. The voice call is a TODO in `src/lib/escalation.ts`. The share page must not show a location without `consent_location`.
 
 **Local work**
 

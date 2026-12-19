@@ -2,16 +2,22 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
-import { backend, myUserId, type GroupEventRow, type MemberRow } from "@/lib/backend";
+import { backend, myUserId, type GroupEventRow, type GroupRow, type MemberRow } from "@/lib/backend";
 import { formatDuration, formatTimeIst } from "@/lib/time";
+import { StartNight } from "./StartNight";
 import { Button, buttonClass, Card, cn, StatusChip } from "./ui";
 
 const POLL_MS = 5000;
+const TICK_MS = 30_000;
 const LATE_MINUTES = 20;
 
-type LiveMember = Pick<MemberRow, "user_id" | "name" | "status" | "deadline" | "buddy_id" | "reached_at">;
+type LiveMember = Pick<
+  MemberRow,
+  "user_id" | "name" | "status" | "deadline" | "buddy_id" | "reached_at" | "escalation_step"
+>;
 type LiveEvent = Pick<GroupEventRow, "id" | "type" | "member_id" | "at" | "detail">;
-type Board = { me: string | null; members: LiveMember[]; events: LiveEvent[] };
+type LiveGroup = Pick<GroupRow, "status" | "created_by">;
+type Board = { me: string | null; group: LiveGroup | null; members: LiveMember[]; events: LiveEvent[] };
 
 /** Feed text for each event type (SPEC §6); the member's name goes in front. */
 const EVENT_TEXT: Record<string, string> = {
@@ -20,13 +26,13 @@ const EVENT_TEXT: Record<string, string> = {
   nudge: "was asked to check in",
   buddy_alert: "hasn't checked in: buddy alerted",
   group_alert: "still hasn't checked in: group alerted",
-  emergency_sms: "hasn't checked in: emergency contact messaged",
+  emergency_sms: "hasn't checked in: emergency alert",
   emergency_call: "hasn't checked in: emergency contact called",
   sos: "sent an SOS",
   vouch: "is with their buddy",
   cab: "is in a cab",
   need_ride: "needs a ride",
-  sms_failed: "couldn't be reached by SMS",
+  sms_failed: "had an alert SMS that failed",
 };
 
 /** Live tab (SPEC §5): the board, polled every 5 s as the signed-in user (RLS), and my buttons. */
@@ -42,11 +48,12 @@ export default function LiveTab({ groupId }: { groupId: string }) {
     const request = ++latest.current;
     try {
       const client = backend();
-      const [me, m, e] = await Promise.all([
+      const [me, g, m, e] = await Promise.all([
         myUserId(),
+        client.from("groups").select("status, created_by").eq("id", groupId).maybeSingle(),
         client
           .from("members")
-          .select("user_id, name, status, deadline, buddy_id, reached_at")
+          .select("user_id, name, status, deadline, buddy_id, reached_at, escalation_step")
           .eq("group_id", groupId)
           .order("deadline", { ascending: true, nullsFirst: false })
           .order("user_id"),
@@ -57,10 +64,16 @@ export default function LiveTab({ groupId }: { groupId: string }) {
           .order("at", { ascending: false })
           .limit(20),
       ]);
+      if (g.error) throw new Error(g.error.message);
       if (m.error) throw new Error(m.error.message);
       if (e.error) throw new Error(e.error.message);
       if (request !== latest.current) return;
-      setBoard({ me, members: (m.data ?? []) as LiveMember[], events: (e.data ?? []) as LiveEvent[] });
+      setBoard({
+        me,
+        group: g.data as LiveGroup | null,
+        members: (m.data ?? []) as LiveMember[],
+        events: (e.data ?? []) as LiveEvent[],
+      });
       setLoadError(null);
     } catch (err) {
       if (request === latest.current) setLoadError((err as Error).message);
@@ -85,6 +98,19 @@ export default function LiveTab({ groupId }: { groupId: string }) {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
+
+  // Fallback for the scheduler (SPEC §8.4): an open board also runs the escalation. Ticks are
+  // idempotent, so it doesn't matter how many people have it open.
+  const ticking = board?.group?.status === "live" && board.members.some((m) => m.status !== "reached");
+  useEffect(() => {
+    if (!ticking) return;
+    const tick = () => {
+      api(`/api/groups/${groupId}/tick`, { method: "POST" }).catch(() => {}); // the next one retries
+    };
+    tick();
+    const timer = setInterval(tick, TICK_MS);
+    return () => clearInterval(timer);
+  }, [groupId, ticking]);
 
   async function act(action: "reached" | "late") {
     setBusy(action);
@@ -121,7 +147,7 @@ export default function LiveTab({ groupId }: { groupId: string }) {
     );
   }
 
-  const { me, members, events } = board;
+  const { me, group, members, events } = board;
   const names = new Map(members.map((m) => [m.user_id, m.name || "—"]));
   const mine = members.find((m) => m.user_id === me);
   const home = members.filter((m) => m.status === "reached");
@@ -144,6 +170,20 @@ export default function LiveTab({ groupId }: { groupId: string }) {
           <h2 className="text-lg font-semibold text-success">Everyone&apos;s home ✓</h2>
           <p>
             {home.length}/{members.length} home safe{lastReachedAt && ` by ${formatTimeIst(lastReachedAt)}`}
+          </p>
+        </Card>
+      )}
+
+      {group?.status === "planning" && (
+        <StartNight groupId={groupId} isCreator={group.created_by === me} onStarted={refresh} />
+      )}
+
+      {mine && mine.escalation_step > 0 && mine.status !== "reached" && (
+        <Card role="alert" className="border-warning">
+          <h2 className="text-lg font-semibold text-warning">Reached home?</h2>
+          <p>
+            Tap Reached or Late +{LATE_MINUTES}
+            {mine.deadline && `. You were due at ${formatTimeIst(mine.deadline)}`}.
           </p>
         </Card>
       )}
