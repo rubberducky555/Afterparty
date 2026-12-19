@@ -8,8 +8,8 @@ const styles: Record<MemberStatus, { label: string; icon: ComponentType; classNa
   on_the_way: { label: "On the way", icon: ArrowIcon, className: "border-transparent bg-info/14 text-info" },
   late: { label: "Late", icon: ClockIcon, className: "border-transparent bg-warning/14 text-warning" },
   reached: { label: "Home", icon: CheckIcon, className: "border-transparent bg-success/14 text-success" },
-  // Worded so it doesn't mention the emergency contact.
-  escalated: { label: "Not heard from", icon: BellIcon, className: "border-danger bg-danger/14 text-danger" },
+  // Must stay true after an SOS or cab share (both keep this status), and not mention the emergency contact.
+  escalated: { label: "Not home yet", icon: BellIcon, className: "border-danger bg-danger/14 text-danger" },
 };
 
 /** A member's live status (SPEC §5 Live tab): icon + label, never colour alone. */

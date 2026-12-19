@@ -81,8 +81,18 @@ export default function LoginPage() {
   }
 
   async function signOut() {
-    await backend().auth.signOut();
-    setSignedInAs(null);
+    setBusy(true);
+    setError(null);
+    try {
+      const { error } = await backend().auth.signOut();
+      // The SDK drops this device's session even when the request fails; only the server copy may remain.
+      setSignedInAs(null);
+      if (error) setError(`Signed out on this device, but the server didn't confirm it. ${describe(error)}`);
+    } catch (e) {
+      setError(`Couldn't confirm you're signed out. ${(e as Error).message}`);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -92,7 +102,7 @@ export default function LoginPage() {
       {signedInAs !== null && (
         <Card className="text-sm">
           Signed in as <b>{signedInAs}</b>.{" "}
-          <Button variant="ghost" size="sm" onClick={signOut}>
+          <Button variant="ghost" size="sm" onClick={signOut} disabled={busy}>
             Sign out
           </Button>
         </Card>

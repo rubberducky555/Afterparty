@@ -22,6 +22,7 @@ export function Tabs<T extends string>({
   const selected = tabs.findIndex((t) => t.value === value);
 
   function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return; // e.g. Alt+Left is browser back
     const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
     if (!step) return;
     const buttons = Array.from(list.current?.querySelectorAll("button") ?? []);
