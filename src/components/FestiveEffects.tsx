@@ -180,36 +180,45 @@ function countdownParts(nowMs: number) {
  * Days, hours, minutes and seconds are rendered in separate blocks, each with its label directly underneath.
  */
 export function MidnightCountdown({ className = "" }: { className?: string }) {
-  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [nowMs, setNowMs] = useState<number | null>(null);
 
   useEffect(() => {
+    const kickoff = setTimeout(() => setNowMs(Date.now()), 0);
     const id = setInterval(() => setNowMs(Date.now()), 1000);
-    return () => clearInterval(id);
+    return () => {
+      clearTimeout(kickoff);
+      clearInterval(id);
+    };
   }, []);
 
-  const t = countdownParts(nowMs);
-  const blocks = [
-    ...(t.days > 0 ? [{ value: String(t.days), label: "days", tone: "text-text" }] : []),
-    { value: t.hours, label: "hrs", tone: "text-text" },
-    { value: t.mins, label: "min", tone: "text-text" },
-    { value: t.secs, label: "sec", tone: "text-info" },
-  ];
+  const t = nowMs === null ? null : countdownParts(nowMs);
+  const blocks =
+    t === null
+      ? [
+          { value: "--", label: "days", tone: "text-text" },
+          { value: "--", label: "hrs", tone: "text-text" },
+          { value: "--", label: "min", tone: "text-text" },
+          { value: "--", label: "sec", tone: "text-info" },
+        ]
+      : [
+          ...(t.days > 0 ? [{ value: String(t.days), label: "days", tone: "text-text" }] : []),
+          { value: t.hours, label: "hrs", tone: "text-text" },
+          { value: t.mins, label: "min", tone: "text-text" },
+          { value: t.secs, label: "sec", tone: "text-info" },
+        ];
 
   return (
     <div
       className={`aurora-hero overflow-hidden rounded-2xl px-space-sm py-space-md text-center md:px-space-lg md:py-space-lg ${className}`}
     >
       <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gold">
-        {t.done ? "Happy New Year · Stay safe" : "Countdown to 2027 · IST"}
+        {t?.done ? "Happy New Year · Stay safe" : "Countdown to 2027 · IST"}
       </p>
 
-      {t.done ? (
+      {t?.done ? (
         <p className="mt-space-xs font-display text-2xl font-bold text-text md:text-4xl">Welcome, 2027 ✨</p>
       ) : (
-        <div
-          suppressHydrationWarning
-          className="mx-auto mt-space-sm flex max-w-lg items-stretch justify-center gap-space-xs sm:gap-space-sm md:gap-space-md"
-        >
+        <div className="mx-auto mt-space-sm flex max-w-lg items-stretch justify-center gap-space-xs sm:gap-space-sm md:gap-space-md">
           {blocks.map((b) => (
             <div
               key={b.label}

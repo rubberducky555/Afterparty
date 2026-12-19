@@ -73,7 +73,7 @@ export default function LiveTab({
   const [actionNote, setActionNote] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [showConfetti, setShowConfetti] = useState(false);
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState<number | null>(null);
   const [crowdTick, setCrowdTick] = useState(0);
   const [silentSosEnabled, setSilentSosEnabled] = useState(false);
   const [consentLocation, setConsentLocation] = useState(false);
@@ -132,8 +132,12 @@ export default function LiveTab({
   }, [refresh]);
 
   useEffect(() => {
+    const kickoff = setTimeout(() => setNow(Date.now()), 0);
     const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
+    return () => {
+      clearTimeout(kickoff);
+      clearInterval(timer);
+    };
   }, []);
 
   useEffect(() => {
@@ -238,6 +242,7 @@ export default function LiveTab({
     mine.last_lat != null &&
     mine.last_lng != null &&
     mine.last_location_at &&
+    now !== null &&
     !isLocationExpired(mine.last_location_at, now)
       ? `${mine.last_lat.toFixed(3)},${mine.last_lng.toFixed(3)}`
       : "fallback";
@@ -422,7 +427,7 @@ export default function LiveTab({
   );
 }
 
-function Deadline({ member, now }: { member: LiveMember; now: number }) {
+function Deadline({ member, now }: { member: LiveMember; now: number | null }) {
   if (member.status === "reached") {
     return (
       <span className="block text-sm text-success">
@@ -431,6 +436,9 @@ function Deadline({ member, now }: { member: LiveMember; now: number }) {
     );
   }
   if (!member.deadline) return <span className="block text-sm text-muted">No deadline yet</span>;
+  if (now === null) {
+    return <span className="block text-sm text-text tabular-nums">Due {formatTimeIst(member.deadline)}</span>;
+  }
   const left = Date.parse(member.deadline) - now;
   return (
     <span className={cn("block text-sm tabular-nums", left < 0 ? "text-danger" : "text-text")}>
@@ -439,9 +447,9 @@ function Deadline({ member, now }: { member: LiveMember; now: number }) {
   );
 }
 
-function MemberLocation({ member, now }: { member: LiveMember; now: number }) {
+function MemberLocation({ member, now }: { member: LiveMember; now: number | null }) {
   if (member.status === "reached") return null;
-  if (member.last_lat == null || member.last_lng == null || !member.last_location_at) return null;
+  if (now === null || member.last_lat == null || member.last_lng == null || !member.last_location_at) return null;
   if (isLocationExpired(member.last_location_at, now)) return null;
   const stale = isLocationStale(member.last_location_at, now);
   return (

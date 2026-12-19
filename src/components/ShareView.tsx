@@ -31,12 +31,16 @@ function pollIntervalMs(): number {
 /** Public, read-only share view: name, status, deadline, and last known location with timestamp only. */
 export function ShareView({ token }: { token: string }) {
   const [state, setState] = useState<ViewState>({ kind: "loading" });
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState<number | null>(null);
   const latest = useRef(0);
 
   useEffect(() => {
+    const kickoff = setTimeout(() => setNow(Date.now()), 0);
     const interval = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(interval);
+    return () => {
+      clearTimeout(kickoff);
+      clearInterval(interval);
+    };
   }, []);
 
   useEffect(() => {
@@ -126,7 +130,7 @@ export function ShareView({ token }: { token: string }) {
 
   const { data } = state;
   const deadlineMs = data.deadline ? Date.parse(data.deadline) : null;
-  const left = deadlineMs !== null ? deadlineMs - now : null;
+  const left = deadlineMs !== null && now !== null ? deadlineMs - now : null;
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-space-md p-space-md">
@@ -139,10 +143,10 @@ export function ShareView({ token }: { token: string }) {
 
         <div className="flex flex-col gap-space-xs">
           <span className="text-xs font-medium text-muted">Deadline</span>
-          {data.deadline && left !== null ? (
+          {data.deadline ? (
             <p className="text-sm tabular-nums">
-              {formatTimeIst(data.deadline)} IST ·{" "}
-              {left < 0 ? `${formatDuration(left)} overdue` : `${formatDuration(left)} left`}
+              {formatTimeIst(data.deadline)} IST
+              {left !== null && ` · ${left < 0 ? `${formatDuration(left)} overdue` : `${formatDuration(left)} left`}`}
             </p>
           ) : (
             <p className="text-sm text-muted">No deadline set</p>
@@ -151,7 +155,7 @@ export function ShareView({ token }: { token: string }) {
 
         <div className="flex flex-col gap-space-xs">
           <span className="text-xs font-medium text-muted">Last known location</span>
-          {data.lastLocation && !isLocationExpired(data.lastLocation.at, now) ? (
+          {data.lastLocation && now !== null && !isLocationExpired(data.lastLocation.at, now) ? (
             <>
               <p className="text-sm tabular-nums">
                 {data.lastLocation.lat.toFixed(5)}, {data.lastLocation.lng.toFixed(5)}

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { backend, myUserId } from "@/lib/backend";
-import { formatTimeIst } from "@/lib/time";
+import { formatIst, formatTimeIst } from "@/lib/time";
 import type { NightWrappedData } from "@/lib/wrapped";
 import { FireworksLayer } from "./FestiveEffects";
 import { Button, Card, Input, Switch } from "./ui";
@@ -383,7 +383,7 @@ export function NightWrappedCard({ groupId, refreshKey = 0 }: { groupId: string;
                 />
                 {shareExpiresAt && (
                   <p className="text-xs text-muted">
-                    Expires {new Date(shareExpiresAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST
+                    Expires {formatIst(shareExpiresAt)} IST
                   </p>
                 )}
               </div>

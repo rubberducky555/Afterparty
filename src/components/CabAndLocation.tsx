@@ -63,7 +63,7 @@ export function CabAndLocation({
   const [sharing, setSharing] = useState(false);
   const [lastSentAt, setLastSentAt] = useState<string | null>(null);
   const [locError, setLocError] = useState<string | null>(null);
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState<number | null>(null);
   const watchIdRef = useRef<number | null>(null);
   const lastPostMsRef = useRef(0);
 
@@ -83,8 +83,12 @@ export function CabAndLocation({
 
   useEffect(() => {
     if (!sharing) return;
+    const kickoff = setTimeout(() => setNow(Date.now()), 0);
     const timer = setInterval(() => setNow(Date.now()), 5000);
-    return () => clearInterval(timer);
+    return () => {
+      clearTimeout(kickoff);
+      clearInterval(timer);
+    };
   }, [sharing]);
 
   const stopWatchOnly = useCallback(() => {
@@ -290,7 +294,7 @@ export function CabAndLocation({
           <>
             <p className="text-sm text-info">
               Sharing latest point only while this tab stays open
-              {lastSentAt ? ` · ${formatLastSeen(lastSentAt, now)}` : " · waiting for GPS…"}
+              {lastSentAt ? (now !== null ? ` · ${formatLastSeen(lastSentAt, now)}` : "") : " · waiting for GPS…"}
             </p>
             <Button variant="secondary" block onClick={stopSharing}>
               Stop sharing location

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { formatIst } from "@/lib/time";
 import type { NightWrappedData } from "@/lib/wrapped";
 import { FireworksLayer } from "./FestiveEffects";
 import { WrappedRecapContent } from "./NightWrappedCard";
@@ -79,7 +80,7 @@ export function WrappedShareView({ token }: { token: string }) {
         <FireworksLayer />
         <WrappedRecapContent data={state.data} />
         <p className="relative z-10 mt-space-sm text-xs text-muted">
-          Read-only recap · expires {new Date(state.expiresAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST
+          Read-only recap · expires {formatIst(state.expiresAt)} IST
         </p>
       </Card>
     </main>
