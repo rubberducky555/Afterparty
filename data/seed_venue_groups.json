@@ -1,0 +1,14 @@
+{
+  "note": "Synthetic anonymous venue-area aggregates used ONLY when DEMO_MODE=true and fewer than CROWD_MIN_GROUPS real groups exist. Contains zero names or personal data.",
+  "source": "demo",
+  "areas": [
+    {
+      "venueArea": "ttnfkw",
+      "label": "Hauz Khas area",
+      "groups": 8,
+      "reached": 34,
+      "late": 9,
+      "out": 42
+    }
+  ]
+}
