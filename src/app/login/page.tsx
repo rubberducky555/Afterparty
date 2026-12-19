@@ -81,8 +81,18 @@ export default function LoginPage() {
   }
 
   async function signOut() {
-    await backend().auth.signOut();
-    setSignedInAs(null);
+    setBusy(true);
+    setError(null);
+    try {
+      const { error } = await backend().auth.signOut();
+      // The SDK drops this device's session even when the request fails; only the server copy may remain.
+      setSignedInAs(null);
+      if (error) setError(`Signed out on this device, but the server didn't confirm it. ${describe(error)}`);
+    } catch (e) {
+      setError(`Couldn't confirm you're signed out. ${(e as Error).message}`);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -92,7 +102,7 @@ export default function LoginPage() {
       {signedInAs !== null && (
         <Card className="text-sm">
           Signed in as <b>{signedInAs}</b>.{" "}
-          <Button variant="ghost" className="p-0" onClick={signOut}>
+          <Button variant="ghost" className="p-0" onClick={signOut} disabled={busy}>
             Sign out
           </Button>
         </Card>
@@ -104,7 +114,7 @@ export default function LoginPage() {
             key={m}
             type="button"
             onClick={() => setMode(m)}
-            className={cn("flex-1 py-space-sm", mode === m ? "border-b-2 border-primary font-semibold" : "text-muted")}
+            className={cn("flex-1 rounded-full py-space-sm text-sm font-semibold", mode === m ? "gold-tab-glow bg-gold text-on-gold" : "text-muted")}
           >
             {m === "signIn" ? "Sign in" : "Sign up"}
           </button>

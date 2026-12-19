@@ -63,16 +63,16 @@ export function CrowdCard({ groupId, refreshKey = 0 }: { groupId: string; refres
       ) : (
         <>
           <div className="grid grid-cols-3 gap-space-sm text-center">
-            <div className="rounded-md border border-border p-space-sm">
-              <span className="block text-xl font-semibold text-success tabular-nums">{data.reached}</span>
+            <div className="rounded-xl border border-success-fill/50 bg-background/60 p-space-sm">
+              <span className="block font-display text-2xl font-bold text-success tabular-nums">{data.reached}</span>
               <span className="block text-xs text-muted">Reached</span>
             </div>
-            <div className="rounded-md border border-border p-space-sm">
-              <span className="block text-xl font-semibold text-warning tabular-nums">{data.late}</span>
+            <div className="rounded-xl border border-warning/60 bg-background/60 p-space-sm">
+              <span className="block font-display text-2xl font-bold text-warning tabular-nums">{data.late}</span>
               <span className="block text-xs text-muted">Late</span>
             </div>
-            <div className="rounded-md border border-border p-space-sm">
-              <span className="block text-xl font-semibold text-text tabular-nums">{data.out}</span>
+            <div className="rounded-xl border border-info/50 bg-background/60 p-space-sm">
+              <span className="block font-display text-2xl font-bold text-info tabular-nums">{data.out}</span>
               <span className="block text-xs text-muted">Still out</span>
             </div>
           </div>

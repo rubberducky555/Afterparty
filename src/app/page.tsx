@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import { EmptyGroupsIllustration, SnowBackdrop, StringLights } from "@/components/FestiveEffects";
 import { PlaceSearch } from "@/components/PlaceSearch";
 import { Button, buttonClass, Card, Input, cn } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
@@ -72,75 +73,92 @@ export default function HomePage() {
   }
 
   return (
-    <main className="mx-auto flex max-w-md flex-col gap-space-lg p-space-md">
-      <header className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">My groups</h1>
-        <Link href="/profile" className="text-sm text-muted underline">
-          Profile
-        </Link>
-      </header>
+    <main className="relative mx-auto flex max-w-md flex-col gap-space-lg overflow-x-clip p-space-md md:max-w-[1200px] md:px-space-lg">
+      <SnowBackdrop />
+      <div className="aurora-hero overflow-hidden rounded-2xl p-space-md md:px-space-lg">
+        <StringLights />
+        <header className="mt-space-sm flex items-center justify-between gap-space-sm">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gold">AfterParty · NYE</p>
+            <h1 className="font-display text-2xl font-bold md:text-3xl">My groups</h1>
+          </div>
+          <Link href="/profile" className="text-sm font-medium text-info underline">
+            Profile
+          </Link>
+        </header>
+      </div>
 
-      {error && <p className="text-sm text-danger">{error}</p>}
-      {!groups && !error && <p className="text-muted">Loading…</p>}
-      {groups?.length === 0 && <p className="text-muted">No groups yet. Create one below, or open an invite link.</p>}
+      <div className="flex flex-col gap-space-lg md:grid md:grid-cols-[minmax(0,1fr)_360px] md:items-start">
+        <div className="flex min-w-0 flex-col gap-space-md">
+          {error && <p className="text-sm text-danger">{error}</p>}
+          {!groups && !error && <p className="text-muted">Loading…</p>}
+          {groups?.length === 0 && (
+            <Card className="flex flex-col items-center gap-space-sm text-center">
+              <EmptyGroupsIllustration />
+              <p className="font-display text-base font-semibold text-text">No groups yet</p>
+              <p className="text-sm text-muted">Create one below, or open an invite link from a friend.</p>
+            </Card>
+          )}
 
-      {groups && groups.length > 0 && (
-        <ul className="flex flex-col gap-space-sm">
-          {groups.map((g) => {
-            const s = STATUS_LABEL[g.status];
-            return (
-              <li key={g.id}>
-                <Link href={`/g/${g.id}`} className="block">
-                  <Card className="flex flex-col gap-space-xs">
-                    <div className="flex items-center justify-between gap-space-sm">
-                      <span className="font-semibold">{g.name}</span>
-                      <span className={cn("rounded-full border px-space-sm py-space-xs text-xs font-medium", s.className)}>
-                        {s.text}
-                      </span>
-                    </div>
-                    <span className="text-sm text-muted">
-                      {g.venue_label}
-                      {g.night_start && ` · ${formatIst(g.night_start)}`}
-                    </span>
-                    <span className="text-sm text-muted">
-                      {g.members.length} {g.members.length === 1 ? "member" : "members"}
-                      {g.created_by === me && " · you created it"}
-                    </span>
-                  </Card>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+          {groups && groups.length > 0 && (
+            <ul className="flex flex-col gap-space-sm md:grid md:grid-cols-2">
+              {groups.map((g) => {
+                const s = STATUS_LABEL[g.status];
+                return (
+                  <li key={g.id} className="min-w-0">
+                    <Link href={`/g/${g.id}`} className="block h-full">
+                      <Card className="flex h-full flex-col gap-space-xs">
+                        <div className="flex items-center justify-between gap-space-sm">
+                          <span className="truncate font-semibold">{g.name}</span>
+                          <span className={cn("shrink-0 rounded-full border px-space-sm py-space-xs text-xs font-medium", s.className)}>
+                            {s.text}
+                          </span>
+                        </div>
+                        <span className="text-sm text-muted">
+                          {g.venue_label}
+                          {g.night_start && ` · ${formatIst(g.night_start)}`}
+                        </span>
+                        <span className="text-sm text-muted">
+                          {g.members.length} {g.members.length === 1 ? "member" : "members"}
+                          {g.created_by === me && " · you created it"}
+                        </span>
+                      </Card>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
 
-      <Link href="/plan" className={buttonClass({ variant: "secondary", block: true })}>
-        Plan with agent
-      </Link>
+          <Link href="/plan" className={buttonClass({ variant: "secondary", block: true })}>
+            Plan with agent
+          </Link>
+        </div>
 
-      <Card>
-        <form onSubmit={onCreate} className="flex flex-col gap-space-md">
-          <h2 className="font-semibold">Create group</h2>
-          <Input label="Group name" placeholder="NYE @ Hauz Khas" value={name} onChange={(e) => setName(e.target.value)} />
-          <PlaceSearch
-            label="Venue"
-            value={venue}
-            onPick={setVenue}
-            placeholder="Search: Hauz Khas Village, Cyber Hub…"
-            changePlaceholder="Search to change the venue"
-          />
-          <Input
-            label="Night starts (Delhi time)"
-            type="datetime-local"
-            value={when}
-            onChange={(e) => setWhen(e.target.value)}
-          />
-          {createError && <p className="text-sm text-danger">{createError}</p>}
-          <Button type="submit" block disabled={creating}>
-            {creating ? "Creating…" : "Create group"}
-          </Button>
-        </form>
-      </Card>
+        <Card className="md:sticky md:top-space-md">
+          <form onSubmit={onCreate} className="flex flex-col gap-space-md">
+            <h2 className="font-semibold">Create group</h2>
+            <Input label="Group name" placeholder="NYE @ Hauz Khas" value={name} onChange={(e) => setName(e.target.value)} />
+            <PlaceSearch
+              label="Venue"
+              value={venue}
+              onPick={setVenue}
+              placeholder="Search: Hauz Khas Village, Cyber Hub…"
+              changePlaceholder="Search to change the venue"
+            />
+            <Input
+              label="Night starts (Delhi time)"
+              type="datetime-local"
+              value={when}
+              onChange={(e) => setWhen(e.target.value)}
+            />
+            {createError && <p className="text-sm text-danger">{createError}</p>}
+            <Button type="submit" block disabled={creating}>
+              {creating ? "Creating…" : "Create group"}
+            </Button>
+          </form>
+        </Card>
+      </div>
     </main>
   );
 }

@@ -157,7 +157,7 @@ export function FakeCall() {
 
         {phase === "countdown" ? (
           <div className="flex flex-col gap-space-xs">
-            <p role="status" className="text-sm text-primary tabular-nums">
+            <p role="status" className="text-sm text-info tabular-nums">
               Incoming fake call from {displayCaller} in {secondsLeft} s…
             </p>
             <Button variant="secondary" block onClick={cancel}>

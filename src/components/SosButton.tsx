@@ -100,8 +100,14 @@ export function SosButton({
   }
 
   return (
-    <div className="flex flex-col gap-space-xs">
-      <Button variant="danger" block onClick={triggerSos} disabled={disabled || busy}>
+    <div className="relative z-10 flex flex-col gap-space-xs">
+      <Button
+        variant="danger"
+        block
+        onClick={triggerSos}
+        disabled={disabled || busy}
+        className="min-h-14 text-base tracking-wide"
+      >
         {busy ? "Sending SOS…" : `SOS: alert & call ${EMERGENCY_NUMBER}`}
       </Button>
       {hasActiveShare && (

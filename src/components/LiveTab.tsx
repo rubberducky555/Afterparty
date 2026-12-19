@@ -8,6 +8,7 @@ import { formatDuration, formatTimeIst } from "@/lib/time";
 import { CabAndLocation } from "./CabAndLocation";
 import { CrowdCard } from "./CrowdCard";
 import { FakeCall } from "./FakeCall";
+import { ConfettiBurst, FireworksLayer } from "./FestiveEffects";
 import { SosButton } from "./SosButton";
 import { StartNight } from "./StartNight";
 import { Button, buttonClass, Card, cn, StatusChip } from "./ui";
@@ -52,12 +53,21 @@ const EVENT_TEXT: Record<string, string> = {
 };
 
 /** Live tab (SPEC §5): the board, polled every 5 s as the signed-in user (RLS), and my buttons. */
-export default function LiveTab({ groupId }: { groupId: string }) {
+export default function LiveTab({
+  groupId,
+  desktopTabs,
+  groupMeta,
+}: {
+  groupId: string;
+  desktopTabs?: React.ReactNode;
+  groupMeta?: { name: string; venue_label: string | null; night_start: string | null; status: GroupRow["status"] } | null;
+}) {
   const [board, setBoard] = useState<Board | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [actionNote, setActionNote] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [showConfetti, setShowConfetti] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [crowdTick, setCrowdTick] = useState(0);
   const latest = useRef(0); // a slow, older response must not overwrite a newer one
@@ -140,6 +150,10 @@ export default function LiveTab({ groupId }: { groupId: string }) {
         method: "POST",
         body: action === "late" ? { minutes: LATE_MINUTES } : action === "need-ride" ? {} : undefined,
       });
+      if (action === "reached") {
+        setShowConfetti(true);
+        setTimeout(() => setShowConfetti(false), 1200);
+      }
       if (action === "need-ride") {
         setActionNote(
           res.failed && res.failed > 0
@@ -205,130 +219,154 @@ export default function LiveTab({ groupId }: { groupId: string }) {
   );
 
   return (
-    <section className="flex flex-col gap-space-md p-space-md">
-      {loadError && (
-        <p role="alert" className="text-sm text-danger">
-          Can&apos;t refresh, so this board may be out of date: {loadError}
-        </p>
-      )}
-
-      {allHome && (
-        <Card role="status" className="border-success">
-          <h2 className="text-lg font-semibold text-success">Everyone&apos;s home ✓</h2>
-          <p>
-            {home.length}/{members.length} home safe{lastReachedAt && ` by ${formatTimeIst(lastReachedAt)}`}
-          </p>
+    <section className="flex flex-col gap-space-md p-space-md md:grid md:grid-cols-[280px_minmax(0,1fr)] md:items-start md:gap-space-lg md:px-0 md:pt-space-md lg:grid-cols-[290px_minmax(0,1fr)_320px] xl:grid-cols-[310px_minmax(0,1fr)_340px]">
+      {/* Tablet/Desktop Right Column (sticky on lg+): SOS, check-in actions, crowd pulse & event feed.
+          Mobile preserves exact original order via flex `order-*` classes. */}
+      <aside className="order-2 flex min-w-0 flex-col gap-space-md md:col-span-2 md:order-3 lg:sticky lg:top-space-md lg:col-span-1 lg:col-start-3 lg:row-start-1 lg:order-3 lg:self-start">
+        <Card className="relative z-10 flex flex-col gap-space-sm">
+          <SosButton groupId={groupId} disabled={!mine} onSent={refresh} />
+          <ConfettiBurst active={showConfetti} />
+          {mine?.status === "reached" ? (
+            <p className="text-center text-sm font-semibold text-success">You&apos;re checked in as home ✓</p>
+          ) : (
+            <>
+              <Button variant="success" block onClick={() => act("reached")} disabled={!mine || busy !== null}>
+                {busy === "reached" ? "Saving…" : "Reached ✓"}
+              </Button>
+              <Button variant="warning" block onClick={() => act("late")} disabled={!mine || busy !== null}>
+                {busy === "late" ? "Saving…" : `Late +${LATE_MINUTES}`}
+              </Button>
+              <Button variant="secondary" block onClick={() => act("need-ride")} disabled={!mine || busy !== null}>
+                {busy === "need-ride" ? "Requesting…" : "Need a ride"}
+              </Button>
+            </>
+          )}
+          {actionNote && (
+            <p role="status" className="text-sm text-muted">
+              {actionNote}
+            </p>
+          )}
+          {actionError && (
+            <p role="alert" className="text-sm text-danger">
+              {actionError}
+            </p>
+          )}
         </Card>
-      )}
 
-      {group?.status === "planning" && (
-        <StartNight groupId={groupId} isCreator={group.created_by === me} onStarted={refresh} />
-      )}
+        <CrowdCard groupId={groupId} refreshKey={crowdTick} />
 
-      <CrowdCard groupId={groupId} refreshKey={crowdTick} />
-
-      {mine && mine.escalation_step > 0 && mine.status !== "reached" && (
-        <Card role="alert" className="border-warning">
-          <h2 className="text-lg font-semibold text-warning">Reached home?</h2>
-          <p>
-            Tap Reached or Late +{LATE_MINUTES}
-            {mine.deadline && `. You were due at ${formatTimeIst(mine.deadline)}`}.
-          </p>
+        <Card className="flex flex-col gap-space-sm">
+          <h2 className="font-semibold">Updates</h2>
+          {events.length === 0 && <p className="text-sm text-muted">Nothing yet.</p>}
+          <ul className="flex flex-col gap-space-xs">
+            {events.map((e) => (
+              <li key={e.id} className="text-sm">
+                <span className="text-muted">{formatTimeIst(e.at)}</span>{" "}
+                {(e.member_id && names.get(e.member_id)) || "Someone"} {EVENT_TEXT[e.type] ?? e.type}
+                {e.detail && ` (${e.detail})`}
+              </li>
+            ))}
+          </ul>
         </Card>
-      )}
+      </aside>
 
-      <Card className="flex flex-col gap-space-sm">
-        {mine?.status === "reached" ? (
-          <p className="text-success">You&apos;re checked in as home ✓</p>
-        ) : (
-          <>
-            <Button block onClick={() => act("reached")} disabled={!mine || busy !== null}>
-              {busy === "reached" ? "Saving…" : "Reached ✓"}
-            </Button>
-            <Button variant="secondary" block onClick={() => act("late")} disabled={!mine || busy !== null}>
-              {busy === "late" ? "Saving…" : `Late +${LATE_MINUTES}`}
-            </Button>
-            <Button variant="secondary" block onClick={() => act("need-ride")} disabled={!mine || busy !== null}>
-              {busy === "need-ride" ? "Requesting…" : "Need a ride"}
-            </Button>
-          </>
-        )}
-        <SosButton groupId={groupId} disabled={!mine} onSent={refresh} />
-        {actionNote && (
-          <p role="status" className="text-sm text-muted">
-            {actionNote}
-          </p>
-        )}
-        {actionError && (
+      {/* Centre Column: pill tabs (md+), errors, morning banner, StartNight, nudge, cab & live location, fake call */}
+      <div className="order-1 flex min-w-0 flex-col gap-space-md md:col-start-2 md:row-start-1 md:order-2 lg:col-start-2">
+        {desktopTabs && <div className="hidden md:block">{desktopTabs}</div>}
+
+        {loadError && (
           <p role="alert" className="text-sm text-danger">
-            {actionError}
+            Can&apos;t refresh, so this board may be out of date: {loadError}
           </p>
         )}
-      </Card>
 
-      {mine && (
-        <CabAndLocation groupId={groupId} isReached={mine.status === "reached"} onChanged={refresh} />
-      )}
+        {allHome && (
+          <Card role="status" className="relative overflow-hidden border-success-fill/80">
+            <FireworksLayer />
+            <div className="relative z-10">
+              <h2 className="font-display text-xl font-bold text-success">Everyone&apos;s home ✓</h2>
+              <p className="text-sm text-text">
+                {home.length}/{members.length} home safe{lastReachedAt && ` by ${formatTimeIst(lastReachedAt)}`}
+              </p>
+            </div>
+          </Card>
+        )}
 
-      <FakeCall />
+        {group?.status === "planning" && (
+          <StartNight groupId={groupId} isCreator={group.created_by === me} onStarted={refresh} />
+        )}
 
-      <Card className="flex flex-col gap-space-sm">
-        <h2 className="font-semibold">
-          Home: {home.length} of {members.length}
-        </h2>
-        <ul className="divide-y divide-border">
-          {members.map((m) => (
-            <li key={m.user_id} className="flex items-center justify-between gap-space-sm py-space-sm">
-              <span>
-                <span className="block">
-                  {m.name || "—"}
-                  {m.user_id === me && <span className="text-muted"> (you)</span>}
-                  {m.user_id.startsWith("demo-") && <span className="text-muted"> (demo)</span>}
-                </span>
-                <Deadline member={m} now={now} />
-                <span className="block text-sm text-muted">
-                  {m.buddy_id ? `Buddy: ${names.get(m.buddy_id) ?? "left the group"}` : "No buddy yet"}
-                </span>
-                {m.cab && (
-                  <span className="block text-sm text-muted">
-                    Cab: {m.cab.plate}
-                    {m.cab.driverName ? ` · driver ${m.cab.driverName}` : ""}
+        {mine && mine.escalation_step > 0 && mine.status !== "reached" && (
+          <Card role="alert" className="border-info/80">
+            <h2 className="font-display text-lg font-semibold text-info">Reached home?</h2>
+            <p className="text-sm text-text">
+              Tap Reached or Late +{LATE_MINUTES}
+              {mine.deadline && `. You were due at ${formatTimeIst(mine.deadline)}`}.
+            </p>
+          </Card>
+        )}
+
+        {mine && (
+          <CabAndLocation groupId={groupId} isReached={mine.status === "reached"} onChanged={refresh} />
+        )}
+
+        <FakeCall />
+      </div>
+
+      {/* Left Column (md+): group info + members list with status chips, leave-by / deadline & buddy */}
+      <aside className="order-3 flex min-w-0 flex-col gap-space-md md:col-start-1 md:row-start-1 md:order-1 lg:col-start-1">
+        {groupMeta && (
+          <Card className="hidden flex-col gap-space-xs md:flex">
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-gold">Group</p>
+            <h2 className="font-display text-lg font-semibold text-text">{groupMeta.name}</h2>
+            {groupMeta.venue_label && <p className="text-sm text-muted">{groupMeta.venue_label}</p>}
+          </Card>
+        )}
+
+        <Card className="flex flex-col gap-space-sm">
+          <h2 className="font-semibold">
+            Home: {home.length} of {members.length}
+          </h2>
+          <ul className="divide-y divide-border">
+            {members.map((m) => (
+              <li key={m.user_id} className="flex items-start justify-between gap-space-sm py-space-sm">
+                <span className="min-w-0">
+                  <span className="block break-words">
+                    {m.name || "—"}
+                    {m.user_id === me && <span className="text-muted"> (you)</span>}
+                    {m.user_id.startsWith("demo-") && <span className="text-muted"> (demo)</span>}
                   </span>
-                )}
-                <MemberLocation member={m} now={now} />
-              </span>
-              <div className="flex shrink-0 flex-col items-end gap-space-xs">
-                <StatusChip status={m.status} />
-                {mine && m.user_id !== me && m.status !== "reached" && (
-                  <Button
-                    variant="secondary"
-                    className="px-space-sm py-space-xs text-xs"
-                    disabled={busy !== null}
-                    onClick={() => vouch(m.user_id, m.name || "member")}
-                  >
-                    {busy === `vouch:${m.user_id}` ? "Saving…" : "With me"}
-                  </Button>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
-        <p className="text-sm text-muted">Times are Delhi time (IST).</p>
-      </Card>
-
-      <Card className="flex flex-col gap-space-sm">
-        <h2 className="font-semibold">Updates</h2>
-        {events.length === 0 && <p className="text-sm text-muted">Nothing yet.</p>}
-        <ul className="flex flex-col gap-space-xs">
-          {events.map((e) => (
-            <li key={e.id} className="text-sm">
-              <span className="text-muted">{formatTimeIst(e.at)}</span>{" "}
-              {(e.member_id && names.get(e.member_id)) || "Someone"} {EVENT_TEXT[e.type] ?? e.type}
-              {e.detail && ` (${e.detail})`}
-            </li>
-          ))}
-        </ul>
-      </Card>
+                  <Deadline member={m} now={now} />
+                  <span className="block text-sm text-muted">
+                    {m.buddy_id ? `Buddy: ${names.get(m.buddy_id) ?? "left the group"}` : "No buddy yet"}
+                  </span>
+                  {m.cab && (
+                    <span className="block text-sm text-muted">
+                      Cab: {m.cab.plate}
+                      {m.cab.driverName ? ` · driver ${m.cab.driverName}` : ""}
+                    </span>
+                  )}
+                  <MemberLocation member={m} now={now} />
+                </span>
+                <div className="flex shrink-0 flex-col items-end gap-space-xs">
+                  <StatusChip status={m.status} />
+                  {mine && m.user_id !== me && m.status !== "reached" && (
+                    <Button
+                      variant="secondary"
+                      className="px-space-sm py-space-xs text-xs"
+                      disabled={busy !== null}
+                      onClick={() => vouch(m.user_id, m.name || "member")}
+                    >
+                      {busy === `vouch:${m.user_id}` ? "Saving…" : "With me"}
+                    </Button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="text-sm text-muted">Times are Delhi time (IST).</p>
+        </Card>
+      </aside>
     </section>
   );
 }
