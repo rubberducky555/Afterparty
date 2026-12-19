@@ -10,12 +10,15 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "oxlint"
+    "lint": "oxlint",
+    "test": "node -e \"import('node:fs').then(fs=>{fs.rmSync('.test-dist',{recursive:true,force:true});fs.mkdirSync('.test-dist',{recursive:true});fs.writeFileSync('.test-dist/package.json','{\\\"type\\\":\\\"commonjs\\\"}')})\" && npx tsc --ignoreConfig --types node --module commonjs --target es2022 --skipLibCheck --outDir .test-dist src/lib/pairingConfig.ts src/lib/plan.ts src/lib/rides.ts && node --test tests/plan.test.mjs tests/rides.test.mjs && node -e \"import('node:fs').then(fs=>fs.rmSync('.test-dist',{recursive:true,force:true}))\""
   },
   "dependencies": {
     "@aws-amplifygen3/auth-js": "^1.0.0",
     "@aws-amplifygen3/backend-client-js": "^1.0.0",
+    "@aws-sdk/client-bedrock-runtime": "^3.1194.0",
     "@aws-sdk/client-geo-places": "^3.1193.0",
+    "@aws-sdk/client-geo-routes": "^3.1194.0",
     "@aws-sdk/credential-providers": "^3.1193.0",
     "next": "^16.5.3",
     "react": "^19.3.1",

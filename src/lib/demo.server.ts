@@ -163,3 +163,12 @@ export async function markFakesReached(db: Db): Promise<number> {
   );
   return ids.length;
 }
+
+/** Who is in the hero's seat (Riya, the first seat) of the demo group; null for any other group. */
+export async function demoHeroId(db: Db, groupId: string): Promise<string | null> {
+  if (groupId !== DEMO_GROUP_ID) return null;
+  const id = demoId(seed.members[0].key);
+  const result = await db.from("demo_profiles").select("held_by").eq("id", id).maybeSingle();
+  check(result);
+  return (result.data?.held_by as string | null) ?? id;
+}

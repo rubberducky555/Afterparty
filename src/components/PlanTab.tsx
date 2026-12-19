@@ -2,18 +2,26 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import { backend, myUserId, type GroupRow, type MemberRow } from "@/lib/backend";
-import { formatIst } from "@/lib/time";
+import { backend, getMyProfile, type GroupRow, type MemberRow } from "@/lib/backend";
+import { loadPairingConfig } from "@/lib/pairingConfig";
+import { formatIst, formatTimeIst, istLocalToIso } from "@/lib/time";
+import { CrowdCard } from "./CrowdCard";
+import { StartNight } from "./StartNight";
 import { Button, Card, Input, Switch } from "./ui";
 
+const WOMEN_COACH_HINT = loadPairingConfig().womenCoachHintText;
+
 /** Plan tab (SPEC §5, basic): venue, members with "invited by", my invite link, creator controls. */
-export default function PlanTab({ groupId }: { groupId: string }) {
+export default function PlanTab({ groupId, onStarted }: { groupId: string; onStarted: () => void }) {
   const [me, setMe] = useState<string | null>(null);
+  const [mySafetyMode, setMySafetyMode] = useState(false);
   const [group, setGroup] = useState<GroupRow | null>(null);
   const [members, setMembers] = useState<MemberRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const [homeByLocal, setHomeByLocal] = useState("");
+  const [computeNote, setComputeNote] = useState<string | null>(null);
   const [link, setLink] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [inviteError, setInviteError] = useState<string | null>(null);
@@ -22,14 +30,15 @@ export default function PlanTab({ groupId }: { groupId: string }) {
   const load = useCallback(async () => {
     try {
       const client = backend();
-      const [uid, g, m] = await Promise.all([
-        myUserId(),
+      const [sessionInfo, g, m] = await Promise.all([
+        getMyProfile(),
         client.from("groups").select("*").eq("id", groupId).maybeSingle(),
         client.from("members").select("*").eq("group_id", groupId).order("invite_depth"),
       ]);
       if (g.error) throw new Error(g.error.message);
       if (m.error) throw new Error(m.error.message);
-      setMe(uid);
+      setMe(sessionInfo.user?.id ?? null);
+      setMySafetyMode(Boolean(sessionInfo.profile?.safetyMode));
       setGroup((g.data as GroupRow) ?? null);
       setMembers((m.data ?? []) as MemberRow[]);
     } catch (e) {
@@ -115,40 +124,112 @@ export default function PlanTab({ groupId }: { groupId: string }) {
     }
   }
 
+  async function recompute() {
+    setBusy("compute");
+    setError(null);
+    setComputeNote(null);
+    try {
+      const body = homeByLocal ? { homeBy: istLocalToIso(homeByLocal) } : {};
+      const res = await api<{ source: "location" | "estimate" | "mixed"; venueStation: string | null }>(
+        `/api/groups/${groupId}/compute`,
+        { method: "POST", body },
+      );
+      setComputeNote(
+        res.source === "location"
+          ? "Updated using Amazon Location routes."
+          : res.source === "mixed"
+            ? "Updated (some routes used static Delhi estimates)."
+            : "Updated using static Delhi Metro + cab estimates (Amazon Location unavailable).",
+      );
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
   return (
     <section className="flex flex-col gap-space-md p-space-md">
       <div>
         <h2 className="text-lg font-semibold">{group.name}</h2>
         <p className="text-sm text-muted">
           {group.venue_label}
+          {group.venue_station && ` · near ${group.venue_station}`}
           {group.night_start && ` · ${formatIst(group.night_start)}`}
         </p>
       </div>
 
+      {group.status === "planning" && <StartNight groupId={groupId} isCreator={isCreator} onStarted={onStarted} />}
+
+      <CrowdCard groupId={groupId} />
+
+      <Card className="flex flex-col gap-space-sm">
+        <h3 className="font-semibold">Leave-by &amp; buddies</h3>
+        <Input
+          label="Target home by (IST, optional)"
+          type="datetime-local"
+          value={homeByLocal}
+          onChange={(e) => setHomeByLocal(e.target.value)}
+        />
+        <Button variant="secondary" block onClick={recompute} disabled={busy === "compute"}>
+          {busy === "compute" ? "Calculating…" : "Recompute plan"}
+        </Button>
+        {computeNote && <p className="text-sm text-muted">{computeNote}</p>}
+      </Card>
+
       <Card className="flex flex-col gap-space-sm">
         <h3 className="font-semibold">Members ({members.length})</h3>
         <ul className="divide-y divide-border">
-          {members.map((m) => (
-            <li key={m.user_id} className="flex items-center justify-between gap-space-sm py-space-sm">
-              <span>
-                <span className="block">
-                  {m.name || "—"}
-                  {m.user_id === me && <span className="text-muted"> (you)</span>}
+          {members.map((m) => {
+            const buddy = m.buddy_id ? byId.get(m.buddy_id) : undefined;
+            const showWomenCoach = m.user_id === me && mySafetyMode && m.route?.mode === "metro";
+            const isEstimate = m.route?.source === "estimate";
+            return (
+              <li key={m.user_id} className="flex items-start justify-between gap-space-sm py-space-sm">
+                <span className="flex flex-col gap-space-xs">
+                  <span className="block">
+                    {m.name || "—"}
+                    {m.user_id === me && <span className="text-muted"> (you)</span>}
+                    {m.user_id.startsWith("demo-") && <span className="text-muted"> (demo)</span>}
+                  </span>
+                  <span className="block text-sm text-muted">{invitedByText(m)}</span>
+                  {m.route && (
+                    <span className="block text-sm text-muted">
+                      {m.route.mode === "metro" ? "Metro" : m.route.mode === "car" ? "Car" : "Cab"} ·{" "}
+                      {m.route.durationMin} min
+                      {isEstimate ? " (estimate)" : ""}
+                    </span>
+                  )}
+                  {m.leave_by && (
+                    <span className="block text-sm tabular-nums">
+                      Leave by {formatTimeIst(m.leave_by)} IST
+                      {m.expected_home ? ` · home ~${formatTimeIst(m.expected_home)}` : ""}
+                    </span>
+                  )}
+                  {buddy && <span className="block text-sm text-muted">Buddy: {buddy.name || "—"}</span>}
+                  {showWomenCoach && (
+                    <span className="block text-sm text-primary">{WOMEN_COACH_HINT}</span>
+                  )}
+                  {m.route?.notes?.map((note) => (
+                    <span key={note} className="block text-xs text-muted">
+                      {note}
+                    </span>
+                  ))}
                 </span>
-                <span className="block text-sm text-muted">{invitedByText(m)}</span>
-              </span>
-              {isCreator && m.user_id !== group.created_by && (
-                <Button
-                  variant="secondary"
-                  className="text-danger"
-                  disabled={busy === `remove:${m.user_id}`}
-                  onClick={() => remove(m)}
-                >
-                  Remove
-                </Button>
-              )}
-            </li>
-          ))}
+                {isCreator && m.user_id !== group.created_by && (
+                  <Button
+                    variant="secondary"
+                    className="shrink-0 text-danger"
+                    disabled={busy === `remove:${m.user_id}`}
+                    onClick={() => remove(m)}
+                  >
+                    Remove
+                  </Button>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </Card>
 

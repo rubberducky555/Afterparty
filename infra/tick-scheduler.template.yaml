@@ -1,0 +1,118 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: AfterParty server-side escalation tick Lambda + EventBridge Scheduler (deploy in ap-south-1).
+
+Parameters:
+  FunctionName:
+    Type: String
+    Default: afterparty-tick
+    Description: Lambda function name.
+  TickUrl:
+    Type: String
+    AllowedPattern: ^https://.+
+    ConstraintDescription: Must be an https:// URL pointing to /api/cron/tick.
+    Description: Full HTTPS URL to POST every minute (e.g. https://<amplify-domain>/api/cron/tick).
+  CronSecret:
+    Type: String
+    NoEcho: true
+    MinLength: 16
+    Description: Shared secret matching CRON_SECRET in Amplify environment variables.
+  TickTimeoutMs:
+    Type: Number
+    Default: 25000
+    MinValue: 1000
+    MaxValue: 29000
+    Description: HTTP timeout inside the Lambda in milliseconds (keep below Lambda Timeout 30 s).
+
+Resources:
+  TickLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${FunctionName}
+      RetentionInDays: 14
+
+  TickFunctionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: write-own-cloudwatch-logs
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub ${TickLogGroup.Arn}:*
+
+  TickFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: TickLogGroup
+    Properties:
+      FunctionName: !Ref FunctionName
+      Runtime: nodejs22.x
+      Architectures:
+        - arm64
+      CodeUri: ../scripts
+      Handler: tick-lambda.handler
+      Role: !GetAtt TickFunctionRole.Arn
+      MemorySize: 128
+      Timeout: 30
+      Environment:
+        Variables:
+          TICK_URL: !Ref TickUrl
+          CRON_SECRET: !Ref CronSecret
+          TICK_TIMEOUT_MS: !Ref TickTimeoutMs
+
+  SchedulerInvokeRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: scheduler.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: invoke-afterparty-tick-only
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt TickFunction.Arn
+
+  TickSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: !Sub ${FunctionName}-every-minute
+      Description: Invokes afterparty-tick every minute to run escalation checks.
+      ScheduleExpression: rate(1 minute)
+      FlexibleTimeWindow:
+        Mode: "OFF"
+      State: ENABLED
+      Target:
+        Arn: !GetAtt TickFunction.Arn
+        RoleArn: !GetAtt SchedulerInvokeRole.Arn
+        RetryPolicy:
+          MaximumEventAgeInSeconds: 60
+          MaximumRetryAttempts: 1
+
+Outputs:
+  TickFunctionArn:
+    Description: Lambda ARN for afterparty-tick.
+    Value: !GetAtt TickFunction.Arn
+  TickScheduleArn:
+    Description: EventBridge Scheduler ARN.
+    Value: !GetAtt TickSchedule.Arn
+  TickLogGroupName:
+    Description: CloudWatch log group containing tick summaries.
+    Value: !Ref TickLogGroup

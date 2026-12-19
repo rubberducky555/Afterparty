@@ -170,6 +170,24 @@ export interface MemberRow {
   share_token: string | null;
 }
 
+/** The `rides` columns (SPEC §6 + rides_details migration). */
+export interface RideRow {
+  id: string;
+  group_id: string;
+  type: "car" | "cab";
+  driver_id: string | null;
+  passenger_ids: string[] | null;
+  drop_order: string[] | null;
+  eta_by_member: Record<string, string> | null;
+  fare_per_head: number | null;
+  seats: number;
+  depart_at: string | null;
+  area: string | null;
+  total_fare: number | null;
+  fare_shares: Record<string, number> | null;
+  created_by: string | null;
+}
+
 /** The `group_events` columns (SPEC §6). */
 export interface GroupEventRow {
   id: number;
