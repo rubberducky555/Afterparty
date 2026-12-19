@@ -12,10 +12,19 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     const member = await requireMember(db, id, user.id);
 
     // Conditional, so a double tap keeps the first time and logs one event.
+    // Also clear any stored live location so sharing truly stops on check-in.
     const reachedAt = new Date().toISOString();
     const { data, error } = await db
       .from("members")
-      .update({ status: "reached", reached_at: reachedAt, escalation_step: 0, next_action_at: null })
+      .update({
+        status: "reached",
+        reached_at: reachedAt,
+        escalation_step: 0,
+        next_action_at: null,
+        last_lat: null,
+        last_lng: null,
+        last_location_at: null,
+      })
       .eq("group_id", id)
       .eq("user_id", user.id)
       .neq("status", "reached")

@@ -1,8 +1,12 @@
-export default function SharePage() {
-  return (
-    <main className="p-space-md">
-      <h1 className="text-xl font-semibold">Emergency share</h1>
-      <p className="text-sm text-muted">Placeholder (P2)</p>
-    </main>
-  );
+import type { Metadata } from "next";
+import { ShareView } from "@/components/ShareView";
+
+export const metadata: Metadata = {
+  title: "Emergency share · AfterParty",
+  robots: { index: false, follow: false },
+};
+
+export default async function SharePage({ params }: { params: Promise<{ token: string }> }) {
+  const { token } = await params;
+  return <ShareView token={token} />;
 }
