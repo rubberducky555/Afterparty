@@ -496,6 +496,8 @@ Rules: safetyMode is never shown to other members as a label — the group only 
 
 ## 9. Messages (Twilio SMS + emergency voice call, English + Hinglish)
 
+`{appLink}` = `APP_URL/g/<id>?tab=live`.
+
 | Event                    | To                                       | Text                                                                                                                                                                                                                                                                       |
 | ------------------------ | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Nudge                    | member                                   | `AfterParty: reached home? You were due at {deadline}. Tap Reached or Late +20: {appLink}`                                                                                                                                                                                 |
@@ -587,7 +589,7 @@ Steps 1–3 of §12 are built, merged into `main` and **tested live**: login, pr
 | 2. Profile | `/profile` (home search, emergency contact, consents, Safety mode), `/api/places` with offline fallback, redirect to `/profile` until name + home are set | `src/app/profile/`, `src/app/api/places/`, `data/places_delhi.json`, `src/lib/auth.ts`, `src/lib/types.ts` |
 | 3. Groups | Create group, invite links, join, depth rules (§8.6), home page cards, basic Plan tab (members, invite link, creator switch, remove) | `src/app/api/groups/`, `src/app/api/invites/`, `src/lib/groups.server.ts`, `src/components/PlanTab.tsx` |
 | 4. Live board | `/dev` page, demo group seed / reset with seats, "Mark all fake members reached", Live tab (5 s polling, countdowns, Reached ✓, Late +20, SOS as a plain `tel:112` link, updates feed, all-home banner) | `data/seed_group.json`, `src/lib/demo.server.ts`, `src/lib/profiles.server.ts`, `src/lib/night.server.ts`, `migrations/20261219081410_demo_profiles.sql`, `src/app/api/dev/`, `src/app/api/groups/[id]/reached/`, `…/late/`, `src/app/dev/`, `src/components/LiveTab.tsx` |
-| 5. Escalation | Start the night (Plan + Live tabs), tick (§8.4 steps 1–4), Twilio SMS, cron route, 30 s fallback tick from the Live tab, "Reached home?" banner, "Tick now" on `/dev` | `src/lib/escalation.ts`, `src/lib/twilio.ts`, `src/app/api/groups/[id]/night/start/`, `…/tick/`, `src/app/api/cron/tick/`, `src/components/StartNight.tsx`, `scripts/tick-lambda.mjs` |
+| 5. Escalation | Start the night (Plan + Live tabs), tick (§8.4 steps 1–4), Twilio SMS, cron route, 30 s fallback tick from the Live tab, "Reached home?" banner, group page opens on Live while the night is live (`?tab=plan`, `rides` or `live` overrides), "Tick now" on `/dev` | `src/lib/escalation.ts`, `src/lib/twilio.ts`, `src/app/api/groups/[id]/night/start/`, `…/tick/`, `src/app/api/cron/tick/`, `src/components/StartNight.tsx`, `scripts/tick-lambda.mjs` |
 | UI base | Neutral design tokens (light + dark) and shared components; the real palette comes later | `src/app/globals.css`, `src/components/ui/`, `src/components/PlaceSearch.tsx` |
 
 Still placeholders: Rides tab, `/plan`, `/s/[token]`. The Plan tab has no leave-by times, buddies, CrowdCard or "Recompute" yet.
@@ -612,13 +614,14 @@ Still placeholders: Rides tab, `/plan`, `/s/[token]`. The Plan tab has no leave-
 3. Load the demo data as Riya (account A) and Aman (account B). Press **Start the night** on either one. Riya is due in 2 minutes.
 4. Don't tap anything, and keep the Live tab open. About a minute apart (up to 30 s more with the fallback tick): A gets an SMS and the "Reached home?" banner; B gets the buddy SMS and Riya shows Late; B gets the group SMS (Aman drives); the emergency contact gets an SMS with an `/s/…` link and Riya shows Escalated. The link opens a placeholder until step 7.
 5. Each step appears **once** in Updates and as one SMS, even with the board open on both phones. Fake members' steps say "in the app only".
-6. Tap **Reached ✓** on A: no more alerts about Riya. Reload the demo data, start again, let the nudge arrive and tap **Late +20**: the banner goes away and the deadline moves.
-7. A failed SMS shows in Updates as "had an alert SMS that failed" with Twilio's error code (21608 = number not verified on the trial). **"SMS sent" only means Twilio accepted it**: check delivery on the phone and in Twilio's logs, because of the DLT risk (§11).
+6. The link in the nudge SMS opens the Live tab. Opening the group from the home page also lands on Live while the night is live, and on Plan before it starts.
+7. Tap **Reached ✓** on A: no more alerts about Riya. Reload the demo data, start again, let the nudge arrive and tap **Late +20**: the banner goes away and the deadline moves.
+8. A failed SMS shows in Updates as "had an alert SMS that failed" with Twilio's error code (21608 = number not verified on the trial). **"SMS sent" only means Twilio accepted it**: check delivery on the phone and in Twilio's logs, because of the DLT risk (§11).
 
 **Scheduler**
 
-8. Set up the Lambda and the schedule (§8.4). Test the Lambda first: it should log `{"liveGroups":…}`. A 401 means the two `CRON_SECRET` values differ.
-9. Start a night, close every tab, and check that the nudge SMS still arrives. Without the scheduler, alerts only go out while someone has the Live tab open.
+9. Set up the Lambda and the schedule (§8.4). Test the Lambda first: it should log `{"liveGroups":…}`. A 401 means the two `CRON_SECRET` values differ.
+10. Start a night, close every tab, and check that the nudge SMS still arrives. Without the scheduler, alerts only go out while someone has the Live tab open.
 
 ### Deploy flow
 

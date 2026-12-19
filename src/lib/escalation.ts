@@ -103,7 +103,7 @@ async function runStep(db: Db, group: Group, m: MemberRow, others: Person[], now
   const name = m.name || "Your friend";
   const buddy = others.find((p) => p.user_id === m.buddy_id); // undefined if they left the group
   const due = m.deadline ? formatTimeIst(m.deadline) : "now";
-  const appLink = appUrl(`/g/${group.id}`);
+  const appLink = appUrl(`/g/${group.id}?tab=live`);
   const withLink = (text: string) => (appLink ? `${text}: ${appLink}` : `${text}.`);
 
   // Read everything before claiming the step, so a failed read is retried on the next tick.
