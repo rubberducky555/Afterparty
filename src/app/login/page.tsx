@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
-import { Button, Card, Input, Tabs } from "@/components/ui";
+import { Moon, Snowfall } from "@/components/FestiveEffects";
+import { Button, Card, Input, PenguinMark, Tabs } from "@/components/ui";
 import { backend, getMyProfile, needsProfileSetup } from "@/lib/backend";
 import { afterAuthPath, currentNext } from "@/lib/nav";
 
@@ -96,8 +97,15 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="mx-auto flex max-w-sm flex-col gap-space-md p-space-md">
-      <h1 className="text-xl font-semibold">Login</h1>
+    <main className="page-enter relative mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center gap-space-md overflow-x-clip p-space-md">
+      <Snowfall count={14} className="-z-10" />
+      <Moon className="absolute right-space-md top-space-md" />
+
+      <header className="flex flex-col items-center gap-space-sm text-center">
+        <PenguinMark pose="wave" className="h-24 w-24" />
+        <h1 className="font-display text-3xl font-bold">AfterParty</h1>
+        <p className="text-muted">Every plan ends when the last friend gets home.</p>
+      </header>
 
       {signedInAs !== null && (
         <Card className="text-sm">
@@ -144,6 +152,8 @@ export default function LoginPage() {
           {busy ? "…" : mode === "signIn" ? "Sign in" : "Create account"}
         </Button>
       </form>
+
+      <p className="text-center text-sm text-muted">AfterParty supports, never replaces, 112.</p>
     </main>
   );
 }
