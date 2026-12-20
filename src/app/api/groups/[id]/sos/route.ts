@@ -61,9 +61,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const name = member.name || profile?.name || "Your friend";
 
     const smsBody = [
-      `SOS from ${name}.`,
+      silent ? `Silent SOS from ${name}. Do NOT call them.` : `SOS from ${name}.`,
       shareLink ? `Location: ${shareLink}.` : null,
-      "Call them now.",
+      silent ? "Contact them carefully or call 112 if needed." : "Call them now.",
     ]
       .filter(Boolean)
       .join(" ");

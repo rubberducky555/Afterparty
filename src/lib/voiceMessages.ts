@@ -76,8 +76,8 @@ export function buildEmergencyCallTwiml(ctx: EmergencyCallContext): string {
 export function buildSilentSosTwiml(name: string): string {
   const who = name.trim();
   return sayTwiml(
-    `${who || "Aapke dost"} ne AfterParty se silent SOS bheja hai. Unhe call mat kijiye. AfterParty app ya humara bheja hua link dekhein, aur unse savdhani se sampark karein, ya zaroorat ho to 112 par call karein.`,
-    `${who || "Your friend"} sent a silent SOS from AfterParty. Do not call them. Check the AfterParty app or the link we sent, and contact them carefully or call 112 if needed.`,
+    `${who || "Aapke dost"} ne AfterParty se silent SOS bheja hai. Unhe call mat kijiye. AfterParty app dekhein, aur unse savdhani se sampark karein, ya zaroorat ho to 112 par call karein.`,
+    `${who || "Your friend"} sent a silent SOS from AfterParty. Do not call them. Check the AfterParty app, and contact them carefully or call 112 if needed.`,
   );
 }
 
