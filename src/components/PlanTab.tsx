@@ -1,18 +1,43 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ComponentType } from "react";
 import { api } from "@/lib/api";
 import { backend, getMyProfile, type GroupRow, type MemberRow } from "@/lib/backend";
 import { loadPairingConfig } from "@/lib/pairingConfig";
 import { formatTimeIst, istLocalToIso } from "@/lib/time";
+import type { RouteLeg } from "@/lib/types";
 import { CrowdCard } from "./CrowdCard";
 import { LastMetroBanner } from "./LastMetroBanner";
 import { StartNight } from "./StartNight";
-import { Button, Card, Input, Switch } from "./ui";
+import {
+  Avatar,
+  Button,
+  CabIcon,
+  CarIcon,
+  Card,
+  cn,
+  Input,
+  memberColour,
+  memberSeats,
+  MetroIcon,
+  RefreshIcon,
+  ShieldIcon,
+  Switch,
+  WalkIcon,
+} from "./ui";
 
 const WOMEN_COACH_HINT = loadPairingConfig().womenCoachHintText;
 
-/** Plan tab (SPEC §5, basic): venue, members with "invited by", my invite link, creator controls. */
+const COPIED_MS = 2000;
+
+const LEG: Record<RouteLeg["mode"], { label: string; Icon: ComponentType<{ className?: string }> }> = {
+  walk: { label: "Walk", Icon: WalkIcon },
+  metro: { label: "Metro", Icon: MetroIcon },
+  cab: { label: "Cab", Icon: CabIcon },
+  car: { label: "Car", Icon: CarIcon },
+};
+
+/** Plan tab (SPEC §5): crowd pulse, leave-by times and buddies, my invite link, start the night. */
 export default function PlanTab({ groupId, onStarted }: { groupId: string; onStarted: () => void }) {
   const [me, setMe] = useState<string | null>(null);
   const [mySafetyMode, setMySafetyMode] = useState(false);
@@ -53,14 +78,26 @@ export default function PlanTab({ groupId, onStarted }: { groupId: string; onSta
     load();
   }, [load]);
 
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), COPIED_MS);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
   if (loading) return <section className="p-space-md text-muted">Loading…</section>;
-  if (error) return <section className="p-space-md text-danger">{error}</section>;
+  if (error)
+    return (
+      <section role="alert" className="p-space-md text-danger">
+        {error}
+      </section>
+    );
   if (!group)
     return <section className="p-space-md text-muted">Group not found, or you're not a member of it.</section>;
 
   const isCreator = group.created_by === me;
   const mine = members.find((m) => m.user_id === me);
   const byId = new Map(members.map((m) => [m.user_id, m]));
+  const seats = memberSeats(members.map((m) => m.user_id));
   const cannotInvite =
     !mine
       ? "You're not a member."
@@ -151,115 +188,190 @@ export default function PlanTab({ groupId, onStarted }: { groupId: string; onSta
   }
 
   return (
-    <section className="flex flex-col gap-space-md p-space-md md:grid md:grid-cols-[280px_minmax(0,1fr)] md:items-start md:gap-space-lg md:px-0 md:pt-space-md lg:grid-cols-[290px_minmax(0,1fr)_320px] xl:grid-cols-[310px_minmax(0,1fr)_340px]">
-      <div className="flex min-w-0 flex-col gap-space-md md:col-start-2 md:row-start-1">
-        {group.status === "planning" && <StartNight groupId={groupId} isCreator={isCreator} onStarted={onStarted} />}
+    <section className="flex flex-col gap-space-md p-space-md md:px-0">
+      <LastMetroBanner
+        stationName={group.venue_station}
+        routeLegs={mine?.route?.legs}
+        leaveByIso={mine?.leave_by}
+        nightStartIso={group.night_start}
+      />
 
-        <LastMetroBanner
-          stationName={group.venue_station}
-          routeLegs={mine?.route?.legs}
-          leaveByIso={mine?.leave_by}
-          nightStartIso={group.night_start}
-        />
+      {/* One column on phones, in reading order. From tablets up, the plan is on the left and the rest beside it. */}
+      <div className="flex flex-col gap-space-md md:grid md:grid-cols-[minmax(0,1fr)_300px] md:grid-rows-[auto_1fr] md:gap-x-space-lg lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="min-w-0 md:col-start-2 md:row-start-1">
+          <CrowdCard groupId={groupId} />
+        </div>
 
-        <Card className="flex flex-col gap-space-sm">
-          <h3 className="font-semibold">Leave-by &amp; buddies</h3>
-          <Input
-            label="Target home by (IST, optional)"
-            type="datetime-local"
-            value={homeByLocal}
-            onChange={(e) => setHomeByLocal(e.target.value)}
-          />
-          <Button variant="secondary" block onClick={recompute} disabled={busy === "compute"}>
-            {busy === "compute" ? "Calculating…" : "Recompute plan"}
-          </Button>
-          {computeNote && <p className="text-sm text-muted">{computeNote}</p>}
-        </Card>
-      </div>
-
-      <div className="flex min-w-0 flex-col gap-space-md md:col-span-2 lg:col-span-1 lg:col-start-3 lg:row-start-1 lg:sticky lg:top-below-header">
-        <CrowdCard groupId={groupId} />
-
-        <Card className="flex flex-col gap-space-sm">
-          <h3 className="font-semibold">Invite friends</h3>
-          {cannotInvite ? (
-            <p className="text-sm text-muted">{cannotInvite}</p>
-          ) : (
-            <>
-              <Button block onClick={copyInvite} disabled={busy === "invite"}>
-                {busy === "invite" ? "…" : "Copy my invite link"}
+        <div className="flex min-w-0 flex-col gap-space-md md:col-start-1 md:row-span-2 md:row-start-1">
+          <div className="flex flex-col gap-space-sm">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-space-sm">
+              <h2 className="text-lg font-semibold">Leave-by &amp; buddies</h2>
+              <p className="text-xs text-muted">Times are Delhi time (IST)</p>
+            </div>
+            <div className="flex flex-col gap-space-sm sm:flex-row sm:items-end">
+              <div className="min-w-0 sm:flex-1">
+                <Input
+                  label="Target home by (IST, optional)"
+                  type="datetime-local"
+                  value={homeByLocal}
+                  onChange={(e) => setHomeByLocal(e.target.value)}
+                />
+              </div>
+              <Button variant="secondary" className="sm:h-12" onClick={recompute} disabled={busy === "compute"}>
+                <RefreshIcon className={cn("h-4 w-4", busy === "compute" && "animate-spin")} />
+                {busy === "compute" ? "Calculating…" : "Recompute plan"}
               </Button>
-              {copied && <p className="text-sm text-success">Copied ✓</p>}
-              {link && <Input readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label="Invite link" />}
-            </>
-          )}
-          {inviteError && <p className="text-sm text-danger">{inviteError}</p>}
-          {isCreator && (
-            <Switch
-              checked={group.allow_member_invites}
-              disabled={busy === "settings"}
-              onChange={setMemberInvites}
-              label="Members can invite friends"
-              hint="Off: only you can invite, and members' links stop working."
-            />
-          )}
-        </Card>
-      </div>
+            </div>
+            {computeNote && (
+              <p role="status" className="text-sm text-muted">
+                {computeNote}
+              </p>
+            )}
+          </div>
 
-      <Card className="flex min-w-0 flex-col gap-space-sm md:col-start-1 md:row-start-1">
-        <h3 className="font-semibold">Members ({members.length})</h3>
-        <ul className="divide-y divide-border">
-          {members.map((m) => {
-            const buddy = m.buddy_id ? byId.get(m.buddy_id) : undefined;
-            const showWomenCoach = m.user_id === me && mySafetyMode && m.route?.mode === "metro";
-            const isEstimate = m.route?.source === "estimate";
-            return (
-              <li key={m.user_id} className="flex items-start justify-between gap-space-sm py-space-sm">
-                <span className="flex min-w-0 flex-col gap-space-xs">
-                  <span className="block break-words">
-                    {m.name || "—"}
-                    {m.user_id === me && <span className="text-muted"> (you)</span>}
-                    {m.user_id.startsWith("demo-") && <span className="text-muted"> (demo)</span>}
-                  </span>
-                  <span className="block text-sm text-muted">{invitedByText(m)}</span>
-                  {m.route && (
-                    <span className="block text-sm text-muted">
-                      {m.route.mode === "metro" ? "Metro" : m.route.mode === "car" ? "Car" : "Cab"} ·{" "}
-                      {m.route.durationMin} min
-                      {isEstimate ? " (estimate)" : ""}
-                    </span>
-                  )}
-                  {m.leave_by && (
-                    <span className="block text-sm tabular-nums">
-                      Leave by {formatTimeIst(m.leave_by)} IST
-                      {m.expected_home ? ` · home ~${formatTimeIst(m.expected_home)}` : ""}
-                    </span>
-                  )}
-                  {buddy && <span className="block text-sm text-muted">Buddy: {buddy.name || "—"}</span>}
-                  {showWomenCoach && (
-                    <span className="block text-sm font-medium text-info">{WOMEN_COACH_HINT}</span>
-                  )}
-                  {m.route?.notes?.map((note) => (
-                    <span key={note} className="block text-xs text-muted">
-                      {note}
-                    </span>
-                  ))}
-                </span>
-                {isCreator && m.user_id !== group.created_by && (
-                  <Button
-                    variant="secondary"
-                    className="shrink-0 text-danger"
-                    disabled={busy === `remove:${m.user_id}`}
-                    onClick={() => remove(m)}
-                  >
-                    Remove
-                  </Button>
+          <h3 className="sr-only">Members ({members.length})</h3>
+          <ul className="grid grid-cols-[minmax(0,1fr)] gap-space-md xl:grid-cols-2">
+            {members.map((m) => {
+              const buddy = m.buddy_id ? byId.get(m.buddy_id) : undefined;
+              const showWomenCoach = m.user_id === me && mySafetyMode && m.route?.mode === "metro";
+              return (
+                <li key={m.user_id}>
+                  <Card className="flex h-full flex-col gap-space-sm">
+                    <div className="flex items-start gap-space-sm">
+                      <Avatar name={m.name || "—"} seat={seats.get(m.user_id)} />
+                      <div className="min-w-0 flex-1">
+                        <span className="block font-semibold break-words">
+                          {m.name || "—"}
+                          {m.user_id === me && <span className="font-normal text-muted"> (you)</span>}
+                          {m.user_id.startsWith("demo-") && <span className="font-normal text-muted"> (demo)</span>}
+                        </span>
+                        <span className="block text-xs break-words text-muted">{invitedByText(m)}</span>
+                      </div>
+                      {m.leave_by && (
+                        <div className="shrink-0 text-right">
+                          <span className="block text-xs font-semibold text-muted">Leave by</span>
+                          <span className="block font-display text-xl font-semibold tabular-nums">
+                            {formatTimeIst(m.leave_by)}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    {m.route && <RoutePills route={m.route} />}
+
+                    {showWomenCoach && (
+                      <p className="flex items-start gap-space-sm rounded-lg bg-tint p-space-sm text-sm font-medium text-info">
+                        <ShieldIcon />
+                        <span className="min-w-0">{WOMEN_COACH_HINT}</span>
+                      </p>
+                    )}
+
+                    {m.route?.notes?.map((note) => (
+                      <p key={note} className="text-xs text-muted">
+                        {note}
+                      </p>
+                    ))}
+
+                    <div className="mt-auto flex items-end justify-between gap-space-sm empty:hidden">
+                      {(m.expected_home || buddy) && (
+                        <p className="flex min-w-0 flex-wrap gap-x-space-md text-sm text-muted">
+                          {m.expected_home && (
+                            <span className="tabular-nums">Home ~{formatTimeIst(m.expected_home)}</span>
+                          )}
+                          {buddy && (
+                            <span className="min-w-0 break-words">
+                              <span
+                                aria-hidden="true"
+                                className="mr-space-xs inline-block h-2 w-2 rounded-full"
+                                style={{ background: memberColour(seats.get(buddy.user_id) ?? 0) }}
+                              />
+                              Buddy: {buddy.name || "—"}
+                            </span>
+                          )}
+                        </p>
+                      )}
+                      {isCreator && m.user_id !== group.created_by && (
+                        <Button
+                          variant="secondary"
+                          className="ml-auto shrink-0 text-sm"
+                          aria-label={`Remove ${m.name || "this member"}`}
+                          disabled={busy === `remove:${m.user_id}`}
+                          onClick={() => remove(m)}
+                        >
+                          Remove
+                        </Button>
+                      )}
+                    </div>
+                  </Card>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-space-md md:col-start-2 md:row-start-2 md:self-start lg:sticky lg:top-below-header">
+          <Card className="flex flex-col gap-space-sm">
+            <h2 className="font-semibold">Invite friends</h2>
+            {cannotInvite ? (
+              <p className="text-sm text-muted">{cannotInvite}</p>
+            ) : (
+              <>
+                <Button block onClick={copyInvite} disabled={busy === "invite"}>
+                  {busy === "invite" ? "Getting link…" : copied ? "Copied ✓" : "Copy my invite link"}
+                </Button>
+                {link && (
+                  <Input readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label="Invite link" />
                 )}
-              </li>
-            );
-          })}
-        </ul>
-      </Card>
+                <span role="status" className="sr-only">
+                  {copied ? "Invite link copied" : ""}
+                </span>
+              </>
+            )}
+            {inviteError && (
+              <p role="alert" className="text-sm text-danger">
+                {inviteError}
+              </p>
+            )}
+            {isCreator && (
+              <Switch
+                checked={group.allow_member_invites}
+                disabled={busy === "settings"}
+                onChange={setMemberInvites}
+                label="Members can invite friends"
+                hint="Off: only you can invite, and members' links stop working."
+              />
+            )}
+          </Card>
+
+          {group.status === "planning" && <StartNight groupId={groupId} isCreator={isCreator} onStarted={onStarted} />}
+        </div>
+      </div>
     </section>
+  );
+}
+
+/** One pill per leg, then the total. A one-leg trip is a single pill with the route's own mode and time. */
+function RoutePills({ route }: { route: NonNullable<MemberRow["route"]> }) {
+  const several = route.legs?.length > 1;
+  const legs = several ? route.legs : [{ mode: route.mode, durationMin: route.durationMin }];
+  const note = [several && `${route.durationMin} min total`, route.source === "estimate" && "estimate"]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <div className="flex flex-wrap items-center gap-space-xs">
+      {legs.map((leg, i) => {
+        const { label, Icon } = LEG[leg.mode];
+        return (
+          <span
+            key={i}
+            className="inline-flex items-center gap-1 rounded-full bg-raised px-space-sm py-[3px] text-xs font-medium whitespace-nowrap tabular-nums"
+          >
+            <Icon className="h-3.5 w-3.5" />
+            {label} {leg.durationMin} min
+          </span>
+        );
+      })}
+      {note && <span className="text-xs text-muted tabular-nums">{note}</span>}
+    </div>
   );
 }

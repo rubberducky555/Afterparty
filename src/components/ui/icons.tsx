@@ -147,6 +147,31 @@ export function CabIcon({ className }: IconProps) {
   );
 }
 
+export function CarIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M4 16v-4l2-5h12l2 5v4zM4 12h16M6.5 16v2.5M17.5 16v2.5" />
+    </Icon>
+  );
+}
+
+export function WalkIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <circle cx="13" cy="4" r="1.6" />
+      <path d="M10 21l2-6-3-3 2-5 3 3 3 1M12 15l3 6" />
+    </Icon>
+  );
+}
+
+export function RefreshIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M20 11a8 8 0 10-2.3 6.3M20 5v6h-6" />
+    </Icon>
+  );
+}
+
 export function ClockIcon({ className }: IconProps) {
   return (
     <Icon className={className}>

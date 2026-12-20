@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import { Button, Card } from "./ui";
+import { Button, Card, PenguinMark } from "./ui";
 
 /** "Start the night", while the group is planning: for the creator, or for any member in demo mode. */
 export function StartNight({
@@ -39,10 +39,15 @@ export function StartNight({
 
   return (
     <Card className="flex flex-col gap-space-sm">
-      <h3 className="font-semibold">The night hasn&apos;t started yet</h3>
-      <p className="text-sm text-muted">
-        Once it starts, anyone who misses their deadline gets a reminder, then their friends are alerted.
-      </p>
+      <div className="flex items-center gap-space-md">
+        <PenguinMark className="h-12 w-12" />
+        <div className="min-w-0 flex-1">
+          <h2 className="font-semibold">The night hasn&apos;t started yet</h2>
+          <p className="text-sm text-muted">
+            Once it starts, anyone who misses their deadline gets a reminder, then their friends are alerted.
+          </p>
+        </div>
+      </div>
       {isCreator || demoMode ? (
         <Button block onClick={start} disabled={busy}>
           {busy ? "Starting…" : "Start the night"}
