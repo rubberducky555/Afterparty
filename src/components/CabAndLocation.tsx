@@ -200,9 +200,9 @@ export function CabAndLocation({
       });
       setHasActiveShare(Boolean(res.sharePath));
       if (res.failed > 0) {
-        setCabNote(`Cab saved (${res.sent} SMS sent, ${res.failed} failed — see Updates).`);
+        setCabNote("Cab saved. Some alerts couldn't be delivered; the group has been told.");
       } else if (res.sent > 0) {
-        setCabNote(`Cab shared (${res.sent} SMS sent).`);
+        setCabNote("Cab shared. Buddy alerted.");
       } else {
         setCabNote("Cab saved in the app.");
       }

@@ -271,15 +271,15 @@ export function SosButton({
       dialNumber = res.dialNumber || EMERGENCY_NUMBER;
       setSharedGroupId(res.sharePath ? groupId : null);
       if (res.failed > 0) {
-        setNote(`SOS logged (${res.sent} SMS sent, ${res.failed} failed — see Updates). Dialing ${dialNumber}…`);
+        setNote(`SOS sent. Some alerts couldn't be delivered; the group has been told. Dialing ${dialNumber}…`);
       } else if (res.sent > 0) {
-        setNote(`SOS sent (${res.sent} SMS sent). Dialing ${dialNumber}…`);
+        setNote(`SOS sent. Dialing ${dialNumber}…`);
       } else {
         setNote(`SOS logged in the app. Dialing ${dialNumber}…`);
       }
       onSent?.();
-    } catch (e) {
-      setError(`Could not send SOS alert (${(e as Error).message}). Dialing ${dialNumber}…`);
+    } catch {
+      setError(`Couldn't send the SOS alert. Dialing ${dialNumber}…`);
     } finally {
       setBusy(false);
       window.location.href = `tel:${encodeURIComponent(dialNumber)}`;

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { backend, getMyProfile, myUserId, type GroupEventRow, type GroupRow, type MemberRow } from "@/lib/backend";
+import { eventText } from "@/lib/eventText";
 import { formatLastSeen, isLocationExpired, isLocationStale } from "@/lib/location";
 import { formatDuration, formatOverdue, formatTimeIst } from "@/lib/time";
 import { firstNameOnly } from "@/lib/wrapped";
@@ -59,23 +60,6 @@ type LiveMember = Pick<
 type LiveEvent = Pick<GroupEventRow, "id" | "type" | "member_id" | "at" | "detail">;
 type LiveGroup = Pick<GroupRow, "status" | "created_by" | "venue_station" | "night_start">;
 type Board = { me: string | null; group: LiveGroup | null; members: LiveMember[]; events: LiveEvent[] };
-
-/** Feed text for each event type (SPEC §6); the member's name goes in front. */
-const EVENT_TEXT: Record<string, string> = {
-  reached: "reached home",
-  late: "is running late",
-  nudge: "was asked to check in",
-  buddy_alert: "hasn't checked in: buddy alerted",
-  group_alert: "still hasn't checked in: group alerted",
-  emergency_sms: "hasn't checked in: emergency alert",
-  emergency_call: "emergency contact call",
-  call_failed: "had an emergency call that failed",
-  sos: "sent an SOS",
-  vouch: "checked in",
-  cab: "is in a cab",
-  need_ride: "needs a ride",
-  sms_failed: "had an alert SMS that failed",
-};
 
 /** Live tab (SPEC §5): the board, polled every 5 s as the signed-in user (RLS), and my buttons. */
 export default function LiveTab({
@@ -230,9 +214,9 @@ export default function LiveTab({
       if (action === "need-ride") {
         setActionNote(
           res.failed && res.failed > 0
-            ? `Ride request posted (${res.sent ?? 0} driver SMS sent, ${res.failed} failed — see Updates).`
+            ? "Ride request posted. Some drivers couldn't be reached. The group has been told."
             : res.sent && res.sent > 0
-              ? `Ride request posted (${res.sent} driver SMS sent).`
+              ? "Ride request posted. Drivers alerted."
               : "Ride request posted to the group and Rides tab.",
         );
       }
@@ -283,6 +267,7 @@ export default function LiveTab({
 
   const { me, group, members, events } = board;
   const names = new Map(members.map((m) => [m.user_id, m.name || "—"]));
+  const buddyNameOf = new Map(members.filter((m) => m.buddy_id).map((m) => [m.user_id, names.get(m.buddy_id as string) ?? ""]));
   const mine = members.find((m) => m.user_id === me);
   const safeSpotsLocationKey =
     mine &&
@@ -560,8 +545,11 @@ export default function LiveTab({
             {events.map((e) => (
               <li key={e.id} className="py-space-sm text-sm break-words last:pb-0">
                 <span className="text-muted tabular-nums">{formatTimeIst(e.at)}</span> ·{" "}
-                {(e.member_id && names.get(e.member_id)) || "Someone"} {EVENT_TEXT[e.type] ?? e.type}
-                {e.detail && ` (${e.detail})`}
+                {eventText(
+                  e,
+                  (e.member_id && names.get(e.member_id)) || "Someone",
+                  (e.member_id && buddyNameOf.get(e.member_id)) || null,
+                )}
               </li>
             ))}
           </ul>
