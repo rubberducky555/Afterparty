@@ -81,7 +81,7 @@ All UI/UX styling. v1 = functional screens with Tailwind defaults.
 | Transit                 | `data/metro_last_trains.json` (hand-made)                                                                                                                                                           |
 | AI                      | Bedrock **Nova Lite** in Sydney from a route handler, one call per message, hard cap $50 (§8.5); form fallback                                                                                      |
 | SMS + voice             | **Twilio** REST API via `fetch` from route handlers                                                                                                                                                 |
-| Secrets                 | Amplify console → **Environment variables** (secret): `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`, `CRON_SECRET`; plain: `APP_URL`, `DEMO_MODE`                                 |
+| Secrets                 | Amplify console → **Environment variables** (secret): `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`, `CRON_SECRET`, optional `TWILIO_VOICE_FROM_MAP` + `TWILIO_FROM_MAP` (§9); plain: `APP_URL`, `DEMO_MODE`, optional `ESCALATION_CALLS` (§8.4)                                 |
 | Account / Region        | kodes's account (Free plan, $100 credits), **Sydney**. Free plan pauses a backend unused for 7 days — resume before judging if needed                                                               |
 
 Docs Claude Code must read before changing backend code (all under `https://docs.aws.amazon.com/amplify/latest/userguide/`): `deploy-backend.md`, `backend-how-it-works.md`, `backend-add-remove.md`, `backend-database.md`, `backend-auth.md`, `backend-data-api.md`, `backend-rls.md`, `backend-keys.md`, `backend-server-code.md`, `backend-lambda-schedule.md`, `environment-variables.md`, `build-settings-configuration.md`, `frameworks.md`; also useful: `yml-specification-syntax.md` (amplify.jsonc reference), `ssr-amplify-support.md` (Next.js), `backend-data.md` (migrations), `backend-auth-password.md`, `backend-auth-sessions.md`, `backend-auth-server-side.md`, and the [client SDK README](https://github.com/aws-amplifygen3/amplifygen3/blob/main/packages/client-sdk/js/README.md). **When the docs and this spec disagree on syntax, the docs win; update this spec.**
@@ -387,12 +387,15 @@ Every handler (except the public ones) gets the signed-in user from the request,
 | POST   | `/api/groups/[id]/reached`        | → `{status, reachedAt}`: status `reached`, stop escalation, deactivate share; a repeat tap changes nothing |
 | POST   | `/api/groups/[id]/late`           | `{minutes}` (1–120) → `{status, deadline}`: status `late`, deadline = the later of now and the old deadline, + minutes; reset escalation; 409 `already_reached` |
 | POST   | `/api/groups/[id]/need-ride`      | event + SMS to drivers with free seats                                                      |
-| POST   | `/api/groups/[id]/sos`            | `{lat, lng}` → SMS buddy + emergency contact (if consented) with share link                 |
+| POST   | `/api/groups/[id]/sos`            | `{lat, lng}` → SMS **and call** buddy + emergency contact (if consented) with share link. Silent SOS: calls the buddy only |
 | POST   | `/api/groups/[id]/location`       | `{lat, lng}` (only if consent and not reached)                                              |
 | POST   | `/api/groups/[id]/vouch/[userId]` | buddy "with me": `on_the_way`, deadline +30, reset escalation                               |
 | POST   | `/api/groups/[id]/cab`            | `{plate, driverName?}` → store cab, SMS buddy + emergency contact, turn on location sharing |
 | GET    | `/api/groups/[id]/crowd`          | → `CrowdPulse`                                                                              |
 | GET    | `/api/share/[token]`              | **public** → `ShareView` or 410                                                             |
+| POST   | `/api/voice/alert?step=&groupId=&memberId=` | **Twilio webhook** (`X-Twilio-Signature`, else 403) → TwiML for escalation steps 1–3; all-clear if the member has reached home. Never 5xx |
+| POST   | `/api/voice/emergency/[token]?reason=&sms=` | **Twilio webhook** (signature, else 403) → TwiML for `reason=escalation`, `sos` or `silent`; all-clear if the share has ended. Never 5xx |
+| POST   | `/api/voice/status?groupId=&memberId=` | **Twilio webhook** (signature, else 403): logs the final outcome of calls to the emergency contact |
 | POST   | `/api/cron/tick`                  | header `x-cron-secret: $CRON_SECRET` (else 401) → runs §8.4 for all live groups → `{liveGroups, due, actions, errors}` |
 | POST   | `/api/groups/[id]/tick`           | signed-in member; runs §8.4 for that group only, same response (fallback if the scheduler isn't set up) |
 | POST   | `/api/dev/seed`                   | `{seat}` → `{groupId}`: only when `DEMO_MODE=true`, else 404. Creates or resets the demo group (status `planning`) and puts the caller in that seat (§10); 409 `profile_required` |
@@ -435,12 +438,15 @@ For each member:
 
 `/api/cron/tick` selects members of `live` groups whose status isn't `reached`/`escalated` and where either `escalation_step = 0 and deadline <= now()` or `next_action_at <= now()`. For each, it runs the next step, then sets `escalation_step + 1` and `next_action_at`:
 
-1. **Nudge** — event + browser notification (via polling) + Twilio SMS to the member. Next in 10 min.
-2. **Buddy alert** — Twilio SMS + event to buddy. status=`late`. Next in 10 min.
-3. **Group alert** — event for all + Twilio SMS to drivers. Next in 15 min.
+**Call-first:** our Twilio trial blocks custom SMS text (errors 572006 / 572002) but allows calls that use our own webhook URL, so every step places a call as well as trying the SMS.
+
+1. **Nudge** — event + browser notification (via polling) + Twilio SMS and call to the member. Next in 10 min.
+2. **Buddy alert** — Twilio SMS and call + event to buddy. status=`late`. Next in 10 min.
+3. **Group alert** — event for all + Twilio SMS and call to drivers. Next in 15 min.
 4. **Emergency** — only if `consent_emergency`: create share token, Twilio SMS to the emergency contact with `/s/<token>` **and a Twilio voice call** (`<Say>` TwiML, Hindi then English). status=`escalated`. Done.
 
-If a Twilio request fails, log a `sms_failed` event and carry on — in-app alerts still show.
+If an SMS fails, log a `sms_failed` event and carry on — in-app alerts still show.
+Calls in steps 1–3 go out after the SMS, to each recipient with a phone (`/api/voice/alert`). Their results are added to the step's own event detail, e.g. `in the app only · call placed: CA…` or `· call failed: Twilio error 21608 (HTTP 400)`; there are no separate event types. `ESCALATION_CALLS=false` turns these calls off (default on); it doesn't affect the step 4 call or SOS calls.
 **Safety mode timings:** deadline = expected_home + 10 min (not 15); waits 5 / 5 / 10 min; the emergency SMS includes cab details.
 **Demo mode** (`DEMO_MODE=true`): all waits are 1 minute; `/dev` has a "Tick now" button.
 `late`, `vouch` → new deadline, `escalation_step = 0`, `next_action_at = null`. `reached` → stop, deactivate share token, log event.
@@ -506,7 +512,21 @@ Rules: safetyMode is never shown to other members as a label — the group only 
 | Emergency                | emergency contact                        | `{name} hasn't confirmed reaching home after New Year's plans. Last location: {shareLink}. Their friend {buddyName} ({buddyPhone}) has been alerted.`                                                                                                                      |
 | SOS                      | buddy + emergency contact                | `SOS from {name}. Location: {shareLink}. Call them now.`                                                                                                                                                                                                                   |
 | Cab shared               | buddy + emergency contact (if consented) | `{name} is in a cab: {plate}{, driver driverName}. Live location until they reach home: {shareLink}`                                                                                                                                                                       |
+| Nudge **call**           | member                                   | "Have you reached home? You were due at {deadline}. Please open the app and tap Reached or Late." |
+| Buddy alert **call**     | buddy                                    | "{name} has not checked in. They were due home at {deadline}. Please call them now." |
+| Group alert **call**     | drivers                                  | "{name} still has not reached home. Please check the group in the app." |
+| SOS **call**             | buddy + emergency contact (if consented) | "{name} triggered an SOS alert and needs help now", last known place (with consent), "Please call them right away" |
+| Silent SOS **call**      | buddy only                               | "{name} sent a silent SOS from AfterParty. Do not call them. Check the AfterParty app or the link we sent, and contact them carefully or call 112 if needed." |
+| All-clear (call answered after the alert ended) | whoever answers   | "{name} has checked in as home. No action is needed." or "This alert is no longer active." |
 | Emergency **voice call** | emergency contact                        | Hindi then English, via `<Say>`: "AfterParty se call hai. {name} ne abhi tak ghar pahunchne ki pushti nahi ki hai. Unki location aapko SMS par bheji gayi hai." / "This is AfterParty. {name} hasn't confirmed reaching home. Their location has been sent to you by SMS." |
+
+All calls speak Hindi, then Indian English; the scripts are in `src/lib/voiceMessages.ts`.
+
+**From number per recipient:** a Twilio trial assigns each verified recipient its own trial number. Set these as JSON, `{"<recipient E.164>": "<From number>"}`:
+
+- `TWILIO_VOICE_FROM_MAP` — calls only, checked first.
+- `TWILIO_FROM_MAP` — SMS, and calls not in the voice map.
+- `TWILIO_FROM_NUMBER` — fallback for everyone else. Invalid JSON is logged (without numbers) and skipped.
 
 ---
 
@@ -577,7 +597,7 @@ Group "NYE @ Hauz Khas", venue Hauz Khas Village, night start 2026-12-31T20:00+0
 
 ## 13. Progress
 
-_Last updated Dec 19, 2026. Update this section at the end of every step._
+_Last updated Dec 20, 2026. Update this section at the end of every step._
 
 ### Done
 
@@ -599,6 +619,7 @@ Steps 1–3 of §12 are built, merged into `main` and **tested live**: login, pr
 | 8 (partial). Vouch "With me" | `POST /api/groups/[id]/vouch/[userId]`: marks two members as together, extends both non-reached deadlines by `VOUCH_MINUTES` (default `30`), resets escalation, sets `on_the_way`, logs `vouch` event with both names; compact **With me** button on Live tab member rows | `src/app/api/groups/[id]/vouch/[userId]/`, `src/components/LiveTab.tsx` |
 | 8 (partial). Need a ride | `POST /api/groups/[id]/need-ride`: logs `need_ride` event visible on Live feed and Rides tab ("Need a ride" card, clears once reached/joined), SMSes car drivers with free seats (SIDs / `sms_failed`) | `src/app/api/groups/[id]/need-ride/`, `src/components/LiveTab.tsx`, `src/components/RidesTab.tsx` |
 | 8 (partial). Cab + live location | "I'm in a cab" form (`POST /api/groups/[id]/cab`: plate + optional driver name, hashed share link, SMS buddy + consented emergency contact with SIDs/`sms_failed`), opt-in live location (`POST`/`DELETE /api/groups/[id]/location`: latest point + timestamp only, requires `consent_location`, stops + clears on Stop/Reached), TTL + stale "last seen X min ago" indicator on both Live tab and `/s/[token]`, permission-denied handling | `src/lib/location.ts`, `src/app/api/groups/[id]/cab/`, `…/location/`, `src/components/CabAndLocation.tsx`, `src/components/LiveTab.tsx`, `src/components/ShareView.tsx` |
+| Call-first alerts | Calls in escalation steps 1–3 and to the buddy on SOS, separate silent SOS script, per-recipient From numbers, voice webhooks that never return 5xx, `completed` as the only status callback event, HTTP status in Twilio errors. On `fix/backend-bugs`; **not yet tested with a real call** | `src/lib/twilio.ts`, `src/lib/voiceMessages.ts`, `src/lib/escalation.ts`, `src/app/api/voice/alert/`, `src/app/api/voice/emergency/[token]/`, `src/app/api/groups/[id]/sos/` |
 | UI base | Real accessible twilight-blue (light) / deep-midnight (dark) palette (all pairs ≥ 6.0:1 WCAG AA), 44 px mobile tap targets, focus-visible rings, sticky accessible group tabs, and project writeup + 2-min demo script (`WRITEUP.md`) | `src/app/globals.css`, `src/app/layout.tsx`, `src/components/ui/`, `src/components/GroupTabs.tsx`, `WRITEUP.md` |
 
 All core flows built; remaining work is live-testing on deployed Amplify (with the two migrations) and final UI/UX polish.
@@ -684,8 +705,10 @@ All core flows built; remaining work is live-testing on deployed Amplify (with t
 - A tick **claims** a step (an update conditional on the old `escalation_step` and on still being due) and only then sends. So nothing is sent twice, but if the server dies between the two, that step's SMS is lost and the next step follows on time.
 - If the member hasn't allowed emergency messages, escalation stops after the group alert. The feed says nothing about it, because consent is private.
 - A member with no deadline is never escalated. Outside demo mode deadlines come from `compute` (step 6), so **until then only demo mode escalates**.
-- Twilio's error messages can contain the phone number: only its error code is stored or logged.
-- **For step 7:** the emergency SMS already creates a `shares` row (12 h) and links to `/s/<token>`. The voice call is a TODO in `src/lib/escalation.ts`. The share page must not show a location without `consent_location`.
+- Twilio's error messages can contain the phone number: only its error code and the HTTP status are stored or logged.
+- `APP_URL` must match the site's address exactly: without it no calls are placed, and if it is wrong the webhooks answer 403 (signature mismatch).
+- The buddy's SOS call has no `StatusCallback`: those events aren't hidden from the member and would give away a silent SOS. Its outcome is only in Twilio's logs.
+- **For step 7:** the emergency SMS already creates a `shares` row (12 h) and links to `/s/<token>`. The share page must not show a location without `consent_location`.
 
 **Local work**
 

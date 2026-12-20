@@ -100,7 +100,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       .filter((sms) => sms.who === "their buddy")
       .map(({ to }) =>
         placeEmergencyCall(to, {
-          url: share ? appUrl(`/api/voice/emergency/${share.token}?reason=sos&sms=0`) : null,
+          url: share ? appUrl(`/api/voice/emergency/${share.token}?reason=${silent ? "silent" : "sos"}&sms=0`) : null,
         }),
       );
 

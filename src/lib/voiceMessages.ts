@@ -72,6 +72,15 @@ export function buildEmergencyCallTwiml(ctx: EmergencyCallContext): string {
   return sayTwiml(buildHindiMessage(ctx), buildEnglishMessage(ctx));
 }
 
+/** Buddy call for a silent SOS. Never suggests calling the member: a ringing phone could give them away. */
+export function buildSilentSosTwiml(name: string): string {
+  const who = name.trim();
+  return sayTwiml(
+    `${who || "Aapke dost"} ne AfterParty se silent SOS bheja hai. Unhe call mat kijiye. AfterParty app ya humara bheja hua link dekhein, aur unse savdhani se sampark karein, ya zaroorat ho to 112 par call karein.`,
+    `${who || "Your friend"} sent a silent SOS from AfterParty. Do not call them. Check the AfterParty app or the link we sent, and contact them carefully or call 112 if needed.`,
+  );
+}
+
 /** Wrap plain (unescaped) Hindi and English text in TwiML. */
 function sayTwiml(hi: string, en: string): string {
   return [
