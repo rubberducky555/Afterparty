@@ -1,113 +1,127 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useState } from "react";
-import { backend, type GroupRow } from "@/lib/backend";
-import { formatIst } from "@/lib/time";
-import { MidnightCountdown, NightSky } from "./FestiveEffects";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { backend, myUserId, type GroupRow, type MemberRow } from "@/lib/backend";
+import { formatIst, formatTimeIst } from "@/lib/time";
+import { MidnightCountdown } from "./FestiveEffects";
 import LiveTab from "./LiveTab";
 import PlanTab from "./PlanTab";
 import RidesTab from "./RidesTab";
-import { PenguinMark, Tabs } from "./ui";
+import { useShell } from "./shell";
+import { cn, PeopleIcon, Tabs } from "./ui";
 
 const TABS = ["Plan", "Rides", "Live"] as const;
 type Tab = (typeof TABS)[number];
 const TAB_ITEMS = TABS.map((t) => ({ value: t, label: t }));
-type GroupMeta = Pick<GroupRow, "name" | "venue_label" | "night_start" | "status">;
+
+type GroupMeta = Pick<GroupRow, "name" | "venue_label" | "venue_station" | "night_start" | "status"> & {
+  members: Pick<MemberRow, "user_id" | "leave_by" | "status">[];
+};
+
+const STATUS: Record<GroupRow["status"], { text: string; className: string }> = {
+  planning: { text: "Planning", className: "border-border text-muted" },
+  live: { text: "Night is on", className: "border-warning text-warning" },
+  done: { text: "Done", className: "border-success text-success" },
+};
 
 /** Opens on `?tab=` (SMS links use `?tab=live`), else on Live while the night is live, else on Plan. */
 export default function GroupTabs({ groupId, initialTab }: { groupId: string; initialTab?: string | string[] }) {
   const [tab, setTab] = useState<Tab | null>(() => TABS.find((t) => t.toLowerCase() === initialTab) ?? null);
+  const [liveOpened, setLiveOpened] = useState(false);
   const [meta, setMeta] = useState<GroupMeta | null>(null);
+  const [me, setMe] = useState<string | null>(null);
+  const latest = useRef(0); // a slow, older response must not overwrite a newer one
+  const { refresh: refreshShell } = useShell();
+
+  // Once opened, Live stays mounted: unmounting it stops location sharing and cancels a fake call.
+  if (tab === "Live" && !liveOpened) setLiveOpened(true);
+
+  const loadMeta = useCallback(async () => {
+    const request = ++latest.current;
+    const open = (t: Tab) => setTab((current) => current ?? t); // a tab tapped meanwhile wins
+    try {
+      const [uid, { data }] = await Promise.all([
+        myUserId(),
+        backend()
+          .from("groups")
+          .select("name, venue_label, venue_station, night_start, status, members(user_id, leave_by, status)")
+          .eq("id", groupId)
+          .maybeSingle(),
+      ]);
+      if (request !== latest.current) return;
+      const row = data as GroupMeta | null;
+      setMe(uid);
+      if (row) setMeta(row);
+      open(row?.status === "live" ? "Live" : "Plan");
+    } catch {
+      if (request === latest.current) open("Plan"); // the tab itself shows what's wrong
+    }
+  }, [groupId]);
 
   useEffect(() => {
-    let active = true;
-    const open = (t: Tab) => setTab((current) => current ?? t); // a tab tapped meanwhile wins
     (async () => {
-      try {
-        const { data } = await backend()
-          .from("groups")
-          .select("name, venue_label, night_start, status")
-          .eq("id", groupId)
-          .maybeSingle();
-        if (!active) return;
-        const row = data as GroupMeta | null;
-        if (row) setMeta(row);
-        if (!tab) open(row?.status === "live" ? "Live" : "Plan");
-      } catch {
-        if (active && !tab) open("Plan"); // the tab itself shows what's wrong
-      }
+      await loadMeta();
     })();
-    return () => {
-      active = false;
-    };
-  }, [groupId, tab]);
+  }, [loadMeta, tab]);
 
-  const tabBar = <Tabs label="Group sections" items={TAB_ITEMS} value={tab} onChange={setTab} />;
+  // The SOS pill alerts only live groups, so it must know as soon as this night starts or ends.
+  const status = meta?.status;
+  useEffect(() => {
+    if (status) refreshShell();
+  }, [status, refreshShell]);
 
   return (
-    <main className="relative mx-auto min-h-dvh w-full max-w-md overflow-x-clip pb-space-lg md:max-w-[1400px] md:px-space-lg">
-      <NightSky />
+    <main className="page-enter relative mx-auto min-h-dvh w-full max-w-md overflow-x-clip pb-space-lg md:max-w-[1400px] md:px-space-lg">
+      {meta && <GroupHeader meta={meta} me={me} />}
 
-      {/* Mobile (<768 px) sticky header */}
-      <header className="sticky top-0 z-20 bg-header backdrop-blur-[14px] md:hidden">
-        {tabBar}
-      </header>
-
-      {/* Tablet & Desktop (768 px+) full-width header */}
-      <header className="hidden border-b py-space-md md:block">
-        <div className="flex items-center justify-between gap-space-md">
-          <div className="flex min-w-0 items-center gap-space-sm">
-            <Link href="/" className="flex items-center gap-space-sm">
-              <PenguinMark />
-              <span className="font-display text-lg font-bold tracking-tight text-text">AfterParty</span>
-            </Link>
-            {meta && (
-              <div className="min-w-0 border-l border-border pl-space-md">
-                <p className="truncate font-display text-lg font-semibold text-text">{meta.name}</p>
-                <p className="truncate text-xs text-muted">
-                  {meta.venue_label}
-                  {meta.night_start ? ` · ${formatIst(meta.night_start)}` : ""}
-                </p>
-              </div>
-            )}
-          </div>
-          <div className="flex shrink-0 items-center gap-space-md text-sm">
-            <Link href="/" className="font-medium text-muted hover:text-text">
-              My groups
-            </Link>
-            <Link href="/plan" className="font-medium text-muted hover:text-text">
-              Planner
-            </Link>
-            <Link href="/profile" className="font-medium text-info underline">
-              Profile
-            </Link>
-          </div>
-        </div>
-      </header>
-
-      {/* Hero countdown: compact on mobile, full-width on tablet/desktop */}
-      {(tab === "Plan" || tab === "Live") && (
-        <div className="mx-space-md mt-space-sm md:mx-0 md:mt-space-md">
-          <MidnightCountdown />
-        </div>
-      )}
-
-      {/* Tablet/desktop tabs positioned above centre column for Plan & Rides (Live renders tabsSlot inside its 3-col centre column) */}
-      {tab && tab !== "Live" && (
-        <div className="hidden md:mx-auto md:mt-space-md md:block md:max-w-xl">{tabBar}</div>
-      )}
+      <div className="sticky top-header z-20 mt-space-sm bg-header px-space-md backdrop-blur-[14px] md:static md:mx-auto md:max-w-xl md:bg-transparent md:px-0 md:backdrop-blur-none">
+        <Tabs label="Group sections" items={TAB_ITEMS} value={tab} onChange={setTab} />
+      </div>
 
       {!tab && <p className="p-space-md text-muted">Loading…</p>}
       {tab === "Plan" && <PlanTab groupId={groupId} onStarted={() => setTab("Live")} />}
       {tab === "Rides" && <RidesTab groupId={groupId} />}
-      {tab === "Live" && (
-        <LiveTab
-          groupId={groupId}
-          desktopTabs={tabBar}
-          groupMeta={meta}
-        />
+      {liveOpened && (
+        <div hidden={tab !== "Live"}>
+          <LiveTab groupId={groupId} onHeaderChange={loadMeta} />
+        </div>
       )}
     </main>
+  );
+}
+
+function GroupHeader({ meta, me }: { meta: GroupMeta; me: string | null }) {
+  const { text, className } = STATUS[meta.status];
+  const mine = meta.members.find((m) => m.user_id === me);
+  const count = meta.members.length;
+  const details = [
+    meta.venue_label,
+    meta.night_start && `${formatIst(meta.night_start)} IST`,
+    meta.venue_station && `near ${meta.venue_station}`,
+  ].filter(Boolean);
+
+  return (
+    <header className="flex flex-col gap-space-sm px-space-md pt-space-md md:flex-row md:items-center md:justify-between md:gap-space-lg md:px-0">
+      <div className="min-w-0">
+        <h1 className="text-2xl font-bold break-words">{meta.name}</h1>
+        <p className="text-sm text-muted">{details.join(" · ")}</p>
+        <div className="mt-space-sm flex flex-wrap items-center gap-space-sm text-xs font-semibold">
+          <span className={cn("rounded-full border px-space-sm py-[3px]", className)}>{text}</span>
+          <span className="inline-flex items-center gap-1 rounded-full bg-tint px-space-sm py-1 text-info">
+            <PeopleIcon className="h-3.5 w-3.5" />
+            {count} {count === 1 ? "member" : "members"}
+          </span>
+          {meta.status === "live" && mine?.leave_by && mine.status !== "reached" && (
+            <span className="tabular-nums">Leave by {formatTimeIst(mine.leave_by)}</span>
+          )}
+        </div>
+      </div>
+      {meta.status === "planning" && meta.night_start && (
+        <MidnightCountdown
+          party={{ startsAt: meta.night_start, label: `Starts in · ${formatTimeIst(meta.night_start)} IST` }}
+          className="md:w-96 md:shrink-0"
+        />
+      )}
+    </header>
   );
 }

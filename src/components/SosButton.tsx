@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
-import { Button, buttonClass } from "./ui";
+import { Button, buttonClass, Card, CloseIcon, PhoneIcon } from "./ui";
 
 type SosResponse = {
   ok: boolean;
@@ -52,11 +52,30 @@ function readLocation(): Promise<{ lat: number; lng: number } | undefined> {
   });
 }
 
+/** The silent SOS hold, filling up. Calm zone: no sound and no text. */
+function HoldRing({ progress, className }: { progress: number; className: string }) {
+  const ring = { cx: 14, cy: 14, r: RING_RADIUS, fill: "none", stroke: "currentColor", strokeWidth: 3 };
+  return (
+    <svg aria-hidden="true" viewBox="0 0 28 28" className={`pointer-events-none -rotate-90 ${className}`}>
+      <circle {...ring} strokeOpacity="0.25" />
+      <circle
+        {...ring}
+        strokeLinecap="round"
+        strokeDasharray={RING_CIRCUMFERENCE}
+        strokeDashoffset={RING_CIRCUMFERENCE * (1 - progress)}
+      />
+    </svg>
+  );
+}
+
 /**
  * SOS button:
  * - Tap: creates a share token, alerts buddy + emergency contact via SMS/voice, logs to feed, then dials 112.
  * - Press-and-hold (default 3 s, when enabled in profile): silent SOS — sends SMS + share link and starts
  *   location sharing quietly with a tiny vibration, NO 112 call, NO loud UI, and hidden from the sender's feed.
+ *
+ * `compact` is the pill in the top bar. Without a `groupId` (no live group) nobody can be alerted: a tap
+ * only dials 112, and a silent hold says so instead of dialling.
  */
 export function SosButton({
   groupId,
@@ -64,20 +83,24 @@ export function SosButton({
   silentSosEnabled = false,
   consentLocation = false,
   isReached = false,
+  compact = false,
   onSent,
   onSilentLocationStart,
+  onSilentLocationStop,
 }: {
-  groupId: string;
+  groupId: string | null;
   disabled?: boolean;
   silentSosEnabled?: boolean;
   consentLocation?: boolean;
   isReached?: boolean;
+  compact?: boolean;
   onSent?: () => void;
   onSilentLocationStart?: () => void;
+  onSilentLocationStop?: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [revoking, setRevoking] = useState(false);
-  const [hasActiveShare, setHasActiveShare] = useState(false);
+  const [sharedGroupId, setSharedGroupId] = useState<string | null>(null); // whose share link is active
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [holdProgress, setHoldProgress] = useState(0);
@@ -124,7 +147,7 @@ export function SosButton({
   }, [stopSilentWatch]);
 
   const startSilentLocationSharing = useCallback(() => {
-    if (!consentLocation || isReached) return;
+    if (!groupId || !consentLocation || isReached) return;
     if (typeof navigator === "undefined" || !navigator.geolocation) return;
     if (silentWatchRef.current !== null) return;
 
@@ -140,14 +163,24 @@ export function SosButton({
         api(`/api/groups/${groupId}/location`, {
           method: "POST",
           body: { lat: pos.coords.latitude, lng: pos.coords.longitude },
-        }).catch(() => {});
+        }).catch((e: Error) => {
+          // The top bar can't see the member's status, so the server's answer ends the sharing.
+          if (/consent|reached/i.test(e.message)) {
+            stopSilentWatch();
+            onSilentLocationStop?.();
+          }
+        });
       },
       () => {},
       { enableHighAccuracy: true, maximumAge: 5000, timeout: 15_000 },
     );
-  }, [consentLocation, groupId, isReached, onSilentLocationStart]);
+  }, [consentLocation, groupId, isReached, onSilentLocationStart, onSilentLocationStop, stopSilentWatch]);
 
   const triggerSilentSos = useCallback(async () => {
+    if (!groupId) {
+      setNote(`Silent SOS works once your group's night is live. Tap SOS to call ${EMERGENCY_NUMBER}.`);
+      return;
+    }
     // Tiny tactile confirmation only — no sound, no alert banner, no visual change on screen.
     if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
       try {
@@ -197,6 +230,10 @@ export function SosButton({
       suppressClickRef.current = false;
       return;
     }
+    if (!groupId) {
+      window.location.href = `tel:${encodeURIComponent(EMERGENCY_NUMBER)}`;
+      return;
+    }
     setBusy(true);
     setError(null);
     setNote(null);
@@ -209,7 +246,7 @@ export function SosButton({
         signal: AbortSignal.timeout(SOS_TIMEOUT_MS),
       });
       dialNumber = res.dialNumber || EMERGENCY_NUMBER;
-      setHasActiveShare(Boolean(res.sharePath));
+      setSharedGroupId(res.sharePath ? groupId : null);
       if (res.failed > 0) {
         setNote(`SOS logged (${res.sent} SMS sent, ${res.failed} failed — see Updates). Dialing ${dialNumber}…`);
       } else if (res.sent > 0) {
@@ -230,8 +267,8 @@ export function SosButton({
     setRevoking(true);
     setError(null);
     try {
-      const res = await api<{ revoked: number }>(`/api/groups/${groupId}/share/revoke`, { method: "POST" });
-      setHasActiveShare(false);
+      const res = await api<{ revoked: number }>(`/api/groups/${sharedGroupId}/share/revoke`, { method: "POST" });
+      setSharedGroupId(null);
       setNote(res.revoked > 0 ? "Active share link revoked." : "No active share links found.");
     } catch (e) {
       setError((e as Error).message);
@@ -240,52 +277,9 @@ export function SosButton({
     }
   }
 
-  const dashOffset = RING_CIRCUMFERENCE * (1 - holdProgress);
-
-  return (
-    <div className="relative z-10 flex flex-col gap-space-xs">
-      <Button
-        variant="danger"
-        block
-        onClick={triggerSos}
-        onPointerDown={onPointerDown}
-        onPointerUp={cancelHold}
-        onPointerLeave={cancelHold}
-        onPointerCancel={cancelHold}
-        disabled={disabled || busy}
-        className="relative min-h-14 select-none touch-manipulation text-base tracking-wide"
-      >
-        {holdProgress > 0 && (
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 28 28"
-            className="pointer-events-none absolute right-3 top-1/2 h-7 w-7 -translate-y-1/2 -rotate-90"
-          >
-            <circle
-              cx="14"
-              cy="14"
-              r={RING_RADIUS}
-              fill="none"
-              stroke="currentColor"
-              strokeOpacity="0.25"
-              strokeWidth="3"
-            />
-            <circle
-              cx="14"
-              cy="14"
-              r={RING_RADIUS}
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="3"
-              strokeLinecap="round"
-              strokeDasharray={RING_CIRCUMFERENCE}
-              strokeDashoffset={dashOffset}
-            />
-          </svg>
-        )}
-        <span>{busy ? "Sending SOS…" : `SOS: alert & call ${EMERGENCY_NUMBER}`}</span>
-      </Button>
-      {hasActiveShare && (
+  const feedback = (
+    <>
+      {sharedGroupId && (
         <Button variant="secondary" block onClick={revokeShares} disabled={revoking}>
           {revoking ? "Revoking…" : "Revoke share link"}
         </Button>
@@ -305,6 +299,66 @@ export function SosButton({
           </a>
         </div>
       )}
+    </>
+  );
+  const handlers = {
+    onClick: triggerSos,
+    onPointerDown,
+    onPointerUp: cancelHold,
+    onPointerLeave: cancelHold,
+    onPointerCancel: cancelHold,
+    disabled: disabled || busy,
+  };
+
+  if (compact) {
+    return (
+      <div className="flex">
+        <Button
+          variant="danger"
+          pill
+          aria-label={groupId ? `SOS: alert & call ${EMERGENCY_NUMBER}` : `SOS: call ${EMERGENCY_NUMBER}`}
+          className="select-none touch-manipulation"
+          {...handlers}
+        >
+          {holdProgress > 0 ? <HoldRing progress={holdProgress} className="h-5 w-5" /> : <PhoneIcon />}
+          {busy ? "Sending…" : "SOS"}
+        </Button>
+        {(sharedGroupId || note || error) && (
+          <Card className="absolute right-space-md top-full flex w-72 flex-col gap-space-sm">
+            {feedback}
+            {(note || error) && (
+              <Button
+                variant="secondary"
+                block
+                onClick={() => {
+                  setNote(null);
+                  setError(null);
+                }}
+              >
+                <CloseIcon className="h-4 w-4" />
+                Dismiss
+              </Button>
+            )}
+          </Card>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative z-10 flex flex-col gap-space-xs">
+      <Button
+        variant="danger"
+        block
+        className="relative min-h-14 select-none touch-manipulation text-base tracking-wide"
+        {...handlers}
+      >
+        {holdProgress > 0 && (
+          <HoldRing progress={holdProgress} className="absolute right-3 top-1/2 h-7 w-7 -translate-y-1/2" />
+        )}
+        <span>{busy ? "Sending SOS…" : `SOS: alert & call ${EMERGENCY_NUMBER}`}</span>
+      </Button>
+      {feedback}
     </div>
   );
 }

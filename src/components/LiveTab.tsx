@@ -12,6 +12,7 @@ import { SNOW_BURST_MS, SnowBurst } from "./FestiveEffects";
 import { LastMetroBanner } from "./LastMetroBanner";
 import { NightWrappedCard } from "./NightWrappedCard";
 import { SafeSpotsCard } from "./SafeSpotsCard";
+import { useShell } from "./shell";
 import { SosButton } from "./SosButton";
 import { StartNight } from "./StartNight";
 import { Button, buttonClass, Card, cn, StatusChip } from "./ui";
@@ -60,13 +61,13 @@ const EVENT_TEXT: Record<string, string> = {
 /** Live tab (SPEC §5): the board, polled every 5 s as the signed-in user (RLS), and my buttons. */
 export default function LiveTab({
   groupId,
-  desktopTabs,
-  groupMeta,
+  onHeaderChange,
 }: {
   groupId: string;
-  desktopTabs?: React.ReactNode;
-  groupMeta?: { name: string; venue_label: string | null; night_start: string | null; status: GroupRow["status"] } | null;
+  /** Something the group header shows has changed (status, member count, my leave-by or check-in). */
+  onHeaderChange?: () => void;
 }) {
+  const { silentSharing } = useShell();
   const [board, setBoard] = useState<Board | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -153,6 +154,12 @@ export default function LiveTab({
       active = false;
     };
   }, []);
+
+  const myRow = board?.members.find((m) => m.user_id === board.me);
+  const headerKey = board && [board.group?.status, board.members.length, myRow?.leave_by, myRow?.status].join("|");
+  useEffect(() => {
+    if (headerKey) onHeaderChange?.();
+  }, [headerKey, onHeaderChange]);
 
   // Fallback for the scheduler (SPEC §8.4): an open board also runs the escalation. Ticks are
   // idempotent, so it doesn't matter how many people have it open.
@@ -257,7 +264,7 @@ export default function LiveTab({
     <section className="flex flex-col gap-space-md p-space-md md:grid md:grid-cols-[280px_minmax(0,1fr)] md:items-start md:gap-space-lg md:px-0 md:pt-space-md lg:grid-cols-[290px_minmax(0,1fr)_320px] xl:grid-cols-[310px_minmax(0,1fr)_340px]">
       {/* Tablet/Desktop Right Column (sticky on lg+): SOS, check-in actions, crowd pulse & event feed.
           Mobile preserves exact original order via flex `order-*` classes. */}
-      <aside className="order-2 flex min-w-0 flex-col gap-space-md md:col-span-2 md:order-3 lg:sticky lg:top-space-md lg:col-span-1 lg:col-start-3 lg:row-start-1 lg:order-3 lg:self-start">
+      <aside className="order-2 flex min-w-0 flex-col gap-space-md md:col-span-2 md:order-3 lg:sticky lg:top-below-header lg:col-span-1 lg:col-start-3 lg:row-start-1 lg:order-3 lg:self-start">
         <Card className="relative z-10 flex flex-col gap-space-sm">
           <SosButton
             groupId={groupId}
@@ -313,10 +320,8 @@ export default function LiveTab({
         </Card>
       </aside>
 
-      {/* Centre Column: tabs (md+), errors, morning banner, StartNight, nudge, cab & live location, fake call */}
+      {/* Centre Column: errors, morning banner, StartNight, nudge, cab & live location, fake call */}
       <div className="order-1 flex min-w-0 flex-col gap-space-md md:col-start-2 md:row-start-1 md:order-2 lg:col-start-2">
-        {desktopTabs && <div className="hidden md:block">{desktopTabs}</div>}
-
         {loadError && (
           <p role="alert" className="text-sm text-danger">
             Can&apos;t refresh, so this board may be out of date: {loadError}
@@ -366,16 +371,8 @@ export default function LiveTab({
         <FakeCall />
       </div>
 
-      {/* Left Column (md+): group info + members list with status chips, leave-by / deadline & buddy */}
+      {/* Left Column (md+): members list with status chips, leave-by / deadline & buddy */}
       <aside className="order-3 flex min-w-0 flex-col gap-space-md md:col-start-1 md:row-start-1 md:order-1 lg:col-start-1">
-        {groupMeta && (
-          <Card className="hidden flex-col gap-space-xs md:flex">
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-gold">Group</p>
-            <h2 className="font-display text-lg font-semibold text-text">{groupMeta.name}</h2>
-            {groupMeta.venue_label && <p className="text-sm text-muted">{groupMeta.venue_label}</p>}
-          </Card>
-        )}
-
         <Card className="flex flex-col gap-space-sm">
           <h2 className="font-semibold">
             Home: {home.length} of {members.length}
@@ -399,7 +396,7 @@ export default function LiveTab({
                       {m.cab.driverName ? ` · driver ${m.cab.driverName}` : ""}
                     </span>
                   )}
-                  {!(hideOwnLocation && m.user_id === me) && <MemberLocation member={m} now={now} />}
+                  {!((hideOwnLocation || silentSharing) && m.user_id === me) && <MemberLocation member={m} now={now} />}
                 </span>
                 <div className="flex shrink-0 flex-col items-end gap-space-xs">
                   <StatusChip status={m.status} />

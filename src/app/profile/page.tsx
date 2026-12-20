@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
 import { PlaceSearch } from "@/components/PlaceSearch";
+import { useShell } from "@/components/shell";
 import { Button, Card, Input, Switch } from "@/components/ui";
 import { getMyProfile, saveMyProfile } from "@/lib/backend";
 import { currentNext } from "@/lib/nav";
+import { getTheme, setTheme, subscribeTheme } from "@/lib/theme";
 import type { Profile } from "@/lib/types";
 
 /** Twilio needs E.164: accept "98765 43210" / "+91 98765-43210", store "+919876543210". */
@@ -20,6 +22,8 @@ const isPhone = (s: string) => /^\+\d{8,15}$/.test(s);
 
 export default function ProfilePage() {
   const router = useRouter();
+  const { refresh: refreshShell } = useShell();
+  const theme = useSyncExternalStore(subscribeTheme, getTheme, () => "dark" as const);
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -86,6 +90,7 @@ export default function ProfilePage() {
       await saveMyProfile(next);
       setProfile(next);
       setSaved(true);
+      refreshShell(); // the SOS pill uses the Silent SOS and location switches
       // Came here from an invite or another page: go back there.
       const back = currentNext();
       if (back) setTimeout(() => router.push(back), 800);
@@ -105,7 +110,7 @@ export default function ProfilePage() {
     );
 
   return (
-    <main className="mx-auto max-w-md p-space-md">
+    <main className="page-enter mx-auto max-w-md p-space-md">
       <h1 className="text-xl font-semibold">Profile setup</h1>
       <p className="text-sm text-muted">{profile.email}</p>
 
@@ -181,6 +186,16 @@ export default function ProfilePage() {
             hint="Off by default. When on, your first name, arrival time, and buddy pair can appear on the morning recap card. Off: you're counted in totals only."
           />
         </div>
+
+        <Card>
+          <h2 className="text-sm font-medium">Appearance</h2>
+          <Switch
+            checked={theme === "light"}
+            onChange={(light) => setTheme(light ? "light" : "dark")}
+            label="Light mode"
+            hint="Changes right away and is remembered on this device."
+          />
+        </Card>
 
         {error && <p className="text-sm text-danger">{error}</p>}
         {saved && <p className="font-semibold text-success">Saved ✓</p>}

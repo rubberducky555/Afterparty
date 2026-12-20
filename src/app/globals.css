@@ -15,6 +15,7 @@
   --sky: linear-gradient(180deg, #0a1226 0%, #10163a 55%, #1a1642 100%);
   --header: rgba(10, 18, 38, 0.55);
   --tint: rgba(140, 196, 240, 0.1);
+  --header-shadow: 0 6px 16px rgba(4, 8, 20, 0.35);
 
   /* text and lines */
   --text: #eef2f8;
@@ -69,6 +70,9 @@
   --space-lg: 1.5rem;
   --space-xl: 2rem;
 
+  /* sticky top bar, including the notch */
+  --header-height: calc(3.5rem + env(safe-area-inset-top, 0px));
+
   /* motion */
   --motion-press: 120ms ease;
   --motion-switch: 180ms ease;
@@ -86,6 +90,7 @@
   --sky: #f3f6fa;
   --header: rgba(243, 246, 250, 0.85);
   --tint: rgba(31, 95, 148, 0.07);
+  --header-shadow: 0 6px 16px rgba(15, 27, 45, 0.08);
 
   --text: #0f1b2d;
   --muted: #4e5c74;
@@ -168,6 +173,10 @@
   --spacing-space-md: var(--space-md);
   --spacing-space-lg: var(--space-lg);
   --spacing-space-xl: var(--space-xl);
+  --spacing-header: var(--header-height);
+  --spacing-below-header: calc(var(--header-height) + var(--space-md));
+
+  --shadow-bar: var(--header-shadow);
 }
 
 @layer base {
@@ -178,6 +187,10 @@
   }
   html {
     -webkit-text-size-adjust: 100%;
+    /* Jumps and focus land below the top bar and the group tabs */
+    scroll-padding-top: calc(var(--header-height) + 3.5rem);
+    /* No accidental swipe back, which would stop location sharing. Pull to refresh still works. */
+    overscroll-behavior-x: contain;
   }
   /* No background on <html>: the body's then fills the whole canvas, behind the z-index -10 sky layers. */
   body {
@@ -238,6 +251,16 @@
  * Winter motion: transform and opacity only. Each element's own style is its finished look,
  * so nothing is missing when the reduced-motion rule below removes the animation.
  */
+@keyframes page-enter {
+  from {
+    transform: translateX(18px);
+    opacity: 0;
+  }
+}
+.page-enter {
+  animation: page-enter var(--motion-page);
+}
+
 @keyframes penguin-blink {
   0%,
   93%,

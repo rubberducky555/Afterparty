@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Space_Grotesk } from "next/font/google";
+import { AppShell } from "@/components/AppShell";
+import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 const displayFont = Space_Grotesk({
@@ -29,8 +31,12 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${displayFont.variable} ${bodyFont.variable}`}>
-      <body className="font-sans">{children}</body>
+    // The theme script changes <html> before React hydrates it.
+    <html lang="en" className={`${displayFont.variable} ${bodyFont.variable}`} suppressHydrationWarning>
+      <body className="font-sans">
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <AppShell>{children}</AppShell>
+      </body>
     </html>
   );
 }

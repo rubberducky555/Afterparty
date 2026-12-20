@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { backend, getMyProfile, type GroupRow, type MemberRow } from "@/lib/backend";
 import { loadPairingConfig } from "@/lib/pairingConfig";
-import { formatIst, formatTimeIst, istLocalToIso } from "@/lib/time";
+import { formatTimeIst, istLocalToIso } from "@/lib/time";
 import { CrowdCard } from "./CrowdCard";
 import { LastMetroBanner } from "./LastMetroBanner";
 import { StartNight } from "./StartNight";
@@ -153,15 +153,6 @@ export default function PlanTab({ groupId, onStarted }: { groupId: string; onSta
   return (
     <section className="flex flex-col gap-space-md p-space-md md:grid md:grid-cols-[280px_minmax(0,1fr)] md:items-start md:gap-space-lg md:px-0 md:pt-space-md lg:grid-cols-[290px_minmax(0,1fr)_320px] xl:grid-cols-[310px_minmax(0,1fr)_340px]">
       <div className="flex min-w-0 flex-col gap-space-md md:col-start-2 md:row-start-1">
-        <div>
-          <h2 className="text-lg font-semibold">{group.name}</h2>
-          <p className="text-sm text-muted">
-            {group.venue_label}
-            {group.venue_station && ` · near ${group.venue_station}`}
-            {group.night_start && ` · ${formatIst(group.night_start)}`}
-          </p>
-        </div>
-
         {group.status === "planning" && <StartNight groupId={groupId} isCreator={isCreator} onStarted={onStarted} />}
 
         <LastMetroBanner
@@ -186,7 +177,7 @@ export default function PlanTab({ groupId, onStarted }: { groupId: string; onSta
         </Card>
       </div>
 
-      <div className="flex min-w-0 flex-col gap-space-md md:col-span-2 lg:col-span-1 lg:col-start-3 lg:row-start-1 lg:sticky lg:top-space-md">
+      <div className="flex min-w-0 flex-col gap-space-md md:col-span-2 lg:col-span-1 lg:col-start-3 lg:row-start-1 lg:sticky lg:top-below-header">
         <CrowdCard groupId={groupId} />
 
         <Card className="flex flex-col gap-space-sm">

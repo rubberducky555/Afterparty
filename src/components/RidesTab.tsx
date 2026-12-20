@@ -233,7 +233,7 @@ export default function RidesTab({ groupId }: { groupId: string }) {
         {needNote && <p className="text-sm text-muted">{needNote}</p>}
       </Card>
 
-      <Card className="flex min-w-0 flex-col gap-space-sm md:col-span-2 lg:col-span-1 lg:col-start-3 lg:row-start-1 lg:sticky lg:top-space-md">
+      <Card className="flex min-w-0 flex-col gap-space-sm md:col-span-2 lg:col-span-1 lg:col-start-3 lg:row-start-1 lg:sticky lg:top-below-header">
         <h2 className="font-semibold">Offer a ride or cab pool</h2>
         <form onSubmit={offerRide} className="flex flex-col gap-space-sm">
           <Select

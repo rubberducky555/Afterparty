@@ -17,10 +17,12 @@ const variants: Record<Variant, string> = {
 export function buttonClass({
   variant = "primary",
   block = false,
+  pill = false,
   className,
-}: { variant?: Variant; block?: boolean; className?: string } = {}) {
+}: { variant?: Variant; block?: boolean; pill?: boolean; className?: string } = {}) {
   return cn(
-    "inline-flex items-center justify-center gap-space-sm rounded-lg px-space-md py-space-sm text-center font-semibold disabled:opacity-50",
+    "inline-flex items-center justify-center gap-space-sm px-space-md py-space-sm text-center font-semibold disabled:opacity-50",
+    pill ? "rounded-full text-sm" : "rounded-lg",
     variants[variant],
     block && "w-full",
     className,
@@ -30,9 +32,10 @@ export function buttonClass({
 export function Button({
   variant = "primary",
   block = false,
+  pill = false,
   className,
   type = "button",
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; block?: boolean }) {
-  return <button type={type} className={buttonClass({ variant, block, className })} {...props} />;
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; block?: boolean; pill?: boolean }) {
+  return <button type={type} className={buttonClass({ variant, block, pill, className })} {...props} />;
 }

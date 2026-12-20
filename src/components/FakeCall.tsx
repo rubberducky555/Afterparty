@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { formatDuration } from "@/lib/time";
 import { Button, Card, Input } from "./ui";
 
@@ -171,39 +172,42 @@ export function FakeCall() {
         )}
       </Card>
 
-      {(phase === "ringing" || phase === "in_call") && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={phase === "ringing" ? `Incoming call from ${displayCaller}` : `In call with ${displayCaller}`}
-          className="fixed inset-0 z-50 flex flex-col items-center justify-between bg-background p-space-xl text-text"
-        >
-          <div className="flex flex-col items-center gap-space-sm pt-space-xl text-center">
-            <p className="text-xs uppercase tracking-wide text-muted">Simulated local call</p>
-            <h2 className="text-3xl font-semibold">{displayCaller}</h2>
-            <p className="text-base text-muted tabular-nums">
-              {phase === "ringing" ? "Incoming call…" : formatDuration(callSeconds * 1000)}
-            </p>
-          </div>
+      {/* On <body>, so the call still shows while the Live tab is hidden behind another tab */}
+      {(phase === "ringing" || phase === "in_call") &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={phase === "ringing" ? `Incoming call from ${displayCaller}` : `In call with ${displayCaller}`}
+            className="fixed inset-0 z-50 flex flex-col items-center justify-between bg-background p-space-xl text-text"
+          >
+            <div className="flex flex-col items-center gap-space-sm pt-space-xl text-center">
+              <p className="text-xs uppercase tracking-wide text-muted">Simulated local call</p>
+              <h2 className="text-3xl font-semibold">{displayCaller}</h2>
+              <p className="text-base text-muted tabular-nums">
+                {phase === "ringing" ? "Incoming call…" : formatDuration(callSeconds * 1000)}
+              </p>
+            </div>
 
-          {phase === "ringing" ? (
-            <div className="grid w-full max-w-xs grid-cols-2 gap-space-md pb-space-xl">
-              <Button variant="danger" block onClick={cancel}>
-                Decline
-              </Button>
-              <Button variant="primary" block onClick={accept}>
-                Accept
-              </Button>
-            </div>
-          ) : (
-            <div className="w-full max-w-xs pb-space-xl">
-              <Button variant="danger" block onClick={cancel}>
-                End call
-              </Button>
-            </div>
-          )}
-        </div>
-      )}
+            {phase === "ringing" ? (
+              <div className="grid w-full max-w-xs grid-cols-2 gap-space-md pb-space-xl">
+                <Button variant="danger" block onClick={cancel}>
+                  Decline
+                </Button>
+                <Button variant="primary" block onClick={accept}>
+                  Accept
+                </Button>
+              </div>
+            ) : (
+              <div className="w-full max-w-xs pb-space-xl">
+                <Button variant="danger" block onClick={cancel}>
+                  End call
+                </Button>
+              </div>
+            )}
+          </div>,
+          document.body,
+        )}
     </>
   );
 }

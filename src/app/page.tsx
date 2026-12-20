@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
-import { Moon, NightSky, Snowfall } from "@/components/FestiveEffects";
+import { Moon, Snowfall } from "@/components/FestiveEffects";
+import { NextPartyCountdown } from "@/components/NextPartyCountdown";
 import { PlaceSearch } from "@/components/PlaceSearch";
 import { Button, buttonClass, Card, Input, PenguinMark, cn } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
@@ -73,24 +74,14 @@ export default function HomePage() {
   }
 
   return (
-    <main className="relative mx-auto flex max-w-md flex-col gap-space-lg overflow-x-clip p-space-md md:max-w-[1200px] md:px-space-lg">
-      <NightSky />
+    <main className="page-enter relative mx-auto flex max-w-md flex-col gap-space-lg overflow-x-clip p-space-md md:max-w-[1200px] md:px-space-lg">
       <Snowfall count={10} className="bottom-auto -z-10 h-36" />
-      <header>
-        <div className="flex min-h-11 items-center justify-between gap-space-sm">
-          <p className="flex items-center gap-space-sm font-display font-semibold">
-            <PenguinMark />
-            AfterParty
-          </p>
-          <Link href="/profile" className="text-sm font-medium text-info underline">
-            Profile
-          </Link>
-        </div>
-        <div className="mt-space-md flex items-center justify-between gap-space-sm">
-          <h1 className="font-display text-2xl font-bold md:text-3xl">My groups</h1>
-          <Moon />
-        </div>
+      <header className="flex items-center justify-between gap-space-sm">
+        <h1 className="font-display text-2xl font-bold md:text-3xl">My groups</h1>
+        <Moon />
       </header>
+
+      {groups && <NextPartyCountdown groups={groups} />}
 
       <div className="flex flex-col gap-space-lg md:grid md:grid-cols-[minmax(0,1fr)_360px] md:items-start">
         <div className="flex min-w-0 flex-col gap-space-md">
@@ -139,7 +130,7 @@ export default function HomePage() {
           </Link>
         </div>
 
-        <Card className="md:sticky md:top-space-md">
+        <Card className="md:sticky md:top-below-header">
           <form onSubmit={onCreate} className="flex flex-col gap-space-md">
             <h2 className="font-semibold">Create group</h2>
             <Input label="Group name" placeholder="NYE @ Hauz Khas" value={name} onChange={(e) => setName(e.target.value)} />

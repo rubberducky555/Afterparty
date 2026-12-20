@@ -75,7 +75,7 @@ export default function DevPage() {
   const fix = error && FIX_LINK[error.code];
 
   return (
-    <main className="mx-auto flex max-w-md flex-col gap-space-md p-space-md">
+    <main className="page-enter mx-auto flex max-w-md flex-col gap-space-md p-space-md">
       <h1 className="text-xl font-semibold">Dev</h1>
       <p>
         DEMO_MODE:{" "}

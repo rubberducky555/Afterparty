@@ -157,7 +157,7 @@ Safety-mode buttons (shown to everyone, highlighted when Safety mode is on):
 
 - **"I'm in a cab"** → enter cab number (and optional photo of the plate) + driver name → sent to buddy and, if consented, emergency contact; live location sharing turns on until Reached.
 - **"Fake call"** → after 10 s the phone shows a full-screen incoming call ("Mummy calling…") with ringtone, to get out of an uncomfortable situation. Frontend only.
-- **SOS** stays one tap away on every screen.
+- **SOS** stays one tap away on every screen: the top-bar pill alerts contacts only through a group whose status is `live` (this page's group, else your latest live one), then dials 112. With no live group it just dials 112.
   **CrowdCard** at the top (refreshes with the board): busiest slots in the venue area and "leave now / wait 20 min" advice.
   When everyone has reached: morning summary banner.
 
@@ -600,7 +600,8 @@ Steps 1–3 of §12 are built, merged into `main` and **tested live**: login, pr
 | 8 (partial). Need a ride | `POST /api/groups/[id]/need-ride`: logs `need_ride` event visible on Live feed and Rides tab ("Need a ride" card, clears once reached/joined), SMSes car drivers with free seats (SIDs / `sms_failed`) | `src/app/api/groups/[id]/need-ride/`, `src/components/LiveTab.tsx`, `src/components/RidesTab.tsx` |
 | 8 (partial). Cab + live location | "I'm in a cab" form (`POST /api/groups/[id]/cab`: plate + optional driver name, hashed share link, SMS buddy + consented emergency contact with SIDs/`sms_failed`), opt-in live location (`POST`/`DELETE /api/groups/[id]/location`: latest point + timestamp only, requires `consent_location`, stops + clears on Stop/Reached), TTL + stale "last seen X min ago" indicator on both Live tab and `/s/[token]`, permission-denied handling | `src/lib/location.ts`, `src/app/api/groups/[id]/cab/`, `…/location/`, `src/components/CabAndLocation.tsx`, `src/components/LiveTab.tsx`, `src/components/ShareView.tsx` |
 | UI base | Real accessible twilight-blue (light) / deep-midnight (dark) palette (all pairs ≥ 6.0:1 WCAG AA), 44 px mobile tap targets, focus-visible rings, sticky accessible group tabs, and project writeup + 2-min demo script (`WRITEUP.md`) | `src/app/globals.css`, `src/app/layout.tsx`, `src/components/ui/`, `src/components/GroupTabs.tsx`, `WRITEUP.md` |
-| Winter theme, step 1 of 12 (foundation) | Replaces the Midnight Countdown look. Dark (default) and light winter tokens, Inter + Space Grotesk, restyled `ui/` plus `Tabs`, `Avatar`, `PenguinMark`, `Toast`, `MemberLights` and icons, and the winter effects. `Aurora`, `Huddle`, `SnowGlobe`, `MemberLights`, `Avatar`, `Toast` and the countdown's `party` prop are built but not on a screen yet. Light has no switch until step 2. Steps: `.claude/skills/afterparty-ui/references/build-plan.md` | `src/app/globals.css`, `src/app/layout.tsx`, `src/components/ui/`, `src/components/FestiveEffects.tsx` |
+| Winter theme, step 1 of 12 (foundation) | Replaces the Midnight Countdown look. Dark (default) and light winter tokens, Inter + Space Grotesk, restyled `ui/` plus `Tabs`, `Avatar`, `PenguinMark`, `Toast`, `MemberLights` and icons, and the winter effects. `Aurora`, `Huddle`, `SnowGlobe`, `MemberLights`, `Avatar` and `Toast` are built but not on a screen yet. Steps: `.claude/skills/afterparty-ui/references/build-plan.md` | `src/app/globals.css`, `src/app/layout.tsx`, `src/components/ui/`, `src/components/FestiveEffects.tsx` |
+| Winter theme, step 2 of 12 (app shell) | Top bar on every route except `/login`, `/s/*` and `/w/*` (logo, SOS pill, Planner, Profile), group header with status chip and countdown to `night_start` (Home counts down to the next party, else New Year), `LiveTab` kept mounted once opened, light mode switch on `/profile`, page enter motion. **To test on the dev preview:** SOS pill with and without a live group, silent hold from the pill, location sharing and a fake call while on another tab | `src/components/AppShell.tsx`, `src/components/shell.ts`, `src/components/SosButton.tsx`, `src/components/GroupTabs.tsx`, `src/components/NextPartyCountdown.tsx`, `src/lib/theme.ts` |
 
 All core flows built; remaining work is live-testing on deployed Amplify (with the two migrations) and final UI/UX polish.
 
@@ -648,6 +649,8 @@ All core flows built; remaining work is live-testing on deployed Amplify (with t
 **UI**
 
 - **Token naming clash:** never name a spacing token `--spacing-xs…xl`. Tailwind v4 then resolves `max-w-md` to the spacing value instead of 28rem, and pages collapse into a thin column. Our keys are `--spacing-space-*` → `p-space-md`, `gap-space-sm`.
+- `LiveTab` stays mounted but hidden behind the other tabs, so anything full-screen inside it must use a portal to `<body>` (as `FakeCall` does), or it won't show.
+- The SOS pill's live groups come from `AppShell` (reloaded on navigation, when the page is shown again, and every 60 s). Call `useShell().refresh()` after anything that changes a group's status or the SOS switches.
 - Don't set a background on `<html>`: the body's sky would then cover the `-z-10` layers (stars, snow, aurora).
 - A theme variable must not share its name with the raw token it points to (it would refer to itself). Raw radius tokens are therefore `--corner-*`.
 
