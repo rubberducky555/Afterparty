@@ -145,9 +145,9 @@ export default function RidesTab({ groupId }: { groupId: string }) {
       });
       setNeedNote(
         res.failed > 0
-          ? `Request posted (${res.sent} driver SMS sent, ${res.failed} failed — see Updates).`
+          ? "Request posted. Some drivers couldn't be reached; the group has been told."
           : res.sent > 0
-            ? `Request posted (${res.sent} driver SMS sent).`
+            ? "Request posted. Drivers alerted."
             : "Request posted to the group.",
       );
       await load();
