@@ -1,12 +1,25 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { api } from "@/lib/api";
 import { backend, myUserId, type GroupEventRow, type MemberRow, type RideRow } from "@/lib/backend";
 import { loadPairingConfig } from "@/lib/pairingConfig";
-import { formatInr, splitFareFairly } from "@/lib/rides";
+import { farePerHead, formatInr, splitFareFairly } from "@/lib/rides";
 import { formatIst, formatTimeIst, istLocalToIso } from "@/lib/time";
-import { Button, Card, Input, PenguinMark, Select, Switch } from "./ui";
+import {
+  Avatar,
+  Button,
+  CabIcon,
+  CarIcon,
+  Card,
+  cn,
+  Input,
+  memberColour,
+  memberSeats,
+  PenguinMark,
+  Select,
+  Switch,
+} from "./ui";
 
 const RIDES_CONFIG = loadPairingConfig().rides;
 
@@ -31,6 +44,7 @@ export default function RidesTab({ groupId }: { groupId: string }) {
 
   const [needBusy, setNeedBusy] = useState(false);
   const [needNote, setNeedNote] = useState<string | null>(null);
+  const [needError, setNeedError] = useState<string | null>(null);
   const [offerBusy, setOfferBusy] = useState(false);
   const [offerError, setOfferError] = useState<string | null>(null);
   const [rideBusy, setRideBusy] = useState<string | null>(null);
@@ -105,6 +119,7 @@ export default function RidesTab({ groupId }: { groupId: string }) {
 
   const names = new Map(members.map((m) => [m.user_id, m.name || "—"]));
   const memberById = new Map(members.map((m) => [m.user_id, m]));
+  const seatOf = memberSeats(members.map((m) => m.user_id));
   const mine = me ? memberById.get(me) : undefined;
   const maxSeats = type === "car" ? RIDES_CONFIG.maxCarSeats : RIDES_CONFIG.maxCabSeats;
 
@@ -122,7 +137,7 @@ export default function RidesTab({ groupId }: { groupId: string }) {
   async function requestRide() {
     setNeedBusy(true);
     setNeedNote(null);
-    setOfferError(null);
+    setNeedError(null);
     try {
       const res = await api<{ sent: number; failed: number }>(`/api/groups/${groupId}/need-ride`, {
         method: "POST",
@@ -137,7 +152,7 @@ export default function RidesTab({ groupId }: { groupId: string }) {
       );
       await load();
     } catch (err) {
-      setOfferError((err as Error).message);
+      setNeedError((err as Error).message);
     } finally {
       setNeedBusy(false);
     }
@@ -200,161 +215,180 @@ export default function RidesTab({ groupId }: { groupId: string }) {
   if (loading) return <section className="p-space-md text-muted">Loading…</section>;
 
   return (
-    <section className="flex flex-col gap-space-md p-space-md md:grid md:grid-cols-[280px_minmax(0,1fr)] md:items-start md:gap-space-lg md:px-0 md:pt-space-md lg:grid-cols-[290px_minmax(0,1fr)_320px] xl:grid-cols-[310px_minmax(0,1fr)_340px]">
+    <section className="flex flex-col gap-space-md p-space-md md:grid md:grid-cols-[300px_minmax(0,1fr)] md:items-start md:gap-x-space-lg md:px-0 lg:grid-cols-[360px_minmax(0,1fr)]">
       {loadError && (
         <p role="alert" className="text-sm text-danger md:col-span-full">
           Can&apos;t load rides: {loadError}
         </p>
       )}
 
-      <Card className="flex min-w-0 flex-col gap-space-sm md:col-start-1 md:row-start-1">
-        <h2 className="font-semibold">Need a ride ({activeRequests.length})</h2>
-        {activeRequests.length === 0 ? (
-          <p className="text-sm text-muted">No open ride requests right now.</p>
-        ) : (
-          <ul className="divide-y divide-border text-sm">
-            {activeRequests.map((ev) => (
-              <li key={ev.id} className="flex items-center justify-between gap-space-sm py-space-xs">
-                <span>
-                  {ev.member_id ? (names.get(ev.member_id) ?? "Someone") : "Someone"}
-                  {ev.member_id === me && <span className="text-muted"> (you)</span>}
-                  {ev.member_id?.startsWith("demo-") && <span className="text-muted"> (demo)</span>}
-                </span>
-                <span className="text-xs text-muted">{formatTimeIst(ev.at)} IST</span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {mine && mine.status !== "reached" && (
-          <Button variant="secondary" block onClick={requestRide} disabled={needBusy}>
-            {needBusy ? "Requesting…" : "Need a ride"}
-          </Button>
-        )}
-        {needNote && <p className="text-sm text-muted">{needNote}</p>}
-      </Card>
-
-      <Card className="flex min-w-0 flex-col gap-space-sm md:col-span-2 lg:col-span-1 lg:col-start-3 lg:row-start-1 lg:sticky lg:top-below-header">
-        <h2 className="font-semibold">Offer a ride or cab pool</h2>
-        <form onSubmit={offerRide} className="flex flex-col gap-space-sm">
-          <Select
-            label="Type"
-            value={type}
-            onChange={(e) => setType(e.target.value === "car" ? "car" : "cab")}
-            options={[
-              { value: "cab", label: "Cab pool (split fare)" },
-              { value: "car", label: "My car (sober driver)" },
-            ]}
-          />
-          {type === "car" && (
-            <Switch
-              checked={soberConfirmed}
-              onChange={setSoberConfirmed}
-              label="I'm driving tonight and not drinking"
-              hint="Required before offering a car ride."
+      <div className="flex min-w-0 flex-col gap-space-md">
+        <Card className="flex flex-col gap-space-sm">
+          <h2 className="font-semibold">Offer a ride or cab pool</h2>
+          <form onSubmit={offerRide} className="flex flex-col gap-space-sm">
+            <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-space-sm">
+              <Select
+                label="Type"
+                value={type}
+                onChange={(e) => setType(e.target.value === "car" ? "car" : "cab")}
+                options={[
+                  { value: "cab", label: "Cab pool (split fare)" },
+                  { value: "car", label: "My car (sober driver)" },
+                ]}
+              />
+              <Input
+                label={`Seats (1–${maxSeats})`}
+                type="number"
+                min={1}
+                max={maxSeats}
+                step={1}
+                value={seats}
+                onChange={(e) => setSeats(e.target.value)}
+                required
+              />
+            </div>
+            {type === "car" && (
+              <Switch
+                checked={soberConfirmed}
+                onChange={setSoberConfirmed}
+                label="I'm driving tonight and not drinking"
+                hint="Required before offering a car ride."
+              />
+            )}
+            <Input
+              label="Departure time (IST)"
+              type="datetime-local"
+              value={departLocal}
+              onChange={(e) => setDepartLocal(e.target.value)}
+              required
             />
+            <Input
+              label="Area / drop direction"
+              placeholder="e.g. Dwarka / West Delhi"
+              value={area}
+              onChange={(e) => setArea(e.target.value)}
+              required
+              maxLength={80}
+            />
+            <Input
+              label="Estimated total fare in ₹ (optional)"
+              type="number"
+              min={0}
+              step="0.01"
+              placeholder="e.g. 600"
+              value={totalFare}
+              onChange={(e) => setTotalFare(e.target.value)}
+            />
+            <Button
+              type="submit"
+              block
+              className="mt-space-xs"
+              disabled={offerBusy || (type === "car" && !soberConfirmed)}
+            >
+              {offerBusy ? "Saving…" : type === "car" ? "Offer car ride" : "Start cab pool"}
+            </Button>
+            {offerError && (
+              <p role="alert" className="text-sm text-danger">
+                {offerError}
+              </p>
+            )}
+          </form>
+        </Card>
+
+        <Card className="flex flex-col gap-space-sm">
+          <h2 className="font-semibold">Need a ride ({activeRequests.length})</h2>
+          {activeRequests.length === 0 ? (
+            <p className="text-sm text-muted">No open ride requests right now.</p>
+          ) : (
+            <ul className="divide-y divide-border text-sm">
+              {activeRequests.map((ev) => {
+                const id = ev.member_id!;
+                return (
+                  <li key={ev.id} className="flex items-center gap-space-sm py-space-sm">
+                    <Avatar name={names.get(id) ?? "Someone"} seat={seatOf.get(id)} />
+                    <span className="min-w-0 flex-1 break-words">
+                      <MemberName id={id} name={names.get(id) ?? "Someone"} me={me} />
+                    </span>
+                    <span className="shrink-0 text-xs text-muted tabular-nums">{formatTimeIst(ev.at)} IST</span>
+                  </li>
+                );
+              })}
+            </ul>
           )}
-          <Input
-            label="Area / drop direction"
-            placeholder="e.g. Dwarka / West Delhi"
-            value={area}
-            onChange={(e) => setArea(e.target.value)}
-            required
-            maxLength={80}
-          />
-          <Input
-            label="Departure time (IST)"
-            type="datetime-local"
-            value={departLocal}
-            onChange={(e) => setDepartLocal(e.target.value)}
-            required
-          />
-          <Input
-            label={`Seats (1–${maxSeats})`}
-            type="number"
-            min={1}
-            max={maxSeats}
-            step={1}
-            value={seats}
-            onChange={(e) => setSeats(e.target.value)}
-            required
-          />
-          <Input
-            label="Estimated total fare in ₹ (optional)"
-            type="number"
-            min={0}
-            step="0.01"
-            placeholder="e.g. 600"
-            value={totalFare}
-            onChange={(e) => setTotalFare(e.target.value)}
-          />
-          <Button type="submit" block disabled={offerBusy || (type === "car" && !soberConfirmed)}>
-            {offerBusy ? "Saving…" : type === "car" ? "Offer car ride" : "Start cab pool"}
-          </Button>
-          {offerError && (
-            <p role="alert" className="text-sm text-danger">
-              {offerError}
+          {mine && mine.status !== "reached" && (
+            <Button variant="secondary" block onClick={requestRide} disabled={needBusy}>
+              {needBusy ? "Requesting…" : "Need a ride"}
+            </Button>
+          )}
+          {needNote && (
+            <p role="status" className="text-sm text-muted">
+              {needNote}
             </p>
           )}
-        </form>
-      </Card>
+          {needError && (
+            <p role="alert" className="text-sm text-danger">
+              {needError}
+            </p>
+          )}
+        </Card>
+      </div>
 
-      <div className="flex min-w-0 flex-col gap-space-sm md:col-start-2 md:row-start-1">
-        <h2 className="font-semibold">Available rides ({rides.length})</h2>
+      <div className="flex min-w-0 flex-col gap-space-md">
+        <h2 className="text-lg font-semibold">Available rides ({rides.length})</h2>
         {rides.length === 0 && (
           <Card className="flex flex-col items-center gap-space-sm text-center">
             <PenguinMark className="h-14 w-14" />
             <p className="font-display text-base font-semibold text-text">No rides yet</p>
-            <p className="text-sm text-muted">Be the first sober driver or start a cab pool above.</p>
+            <p className="text-sm text-muted">Be the first sober driver or start a cab pool.</p>
           </Card>
         )}
 
         {rides.map((r) => {
           const passengers = r.passenger_ids ?? [];
+          const capacity = r.seats ?? 3;
           const total = Number(r.total_fare ?? 0);
-          const shares = r.fare_shares ?? splitFareFairly(total, passengers);
           const isDriver = r.type === "car" && r.driver_id === me;
           const isPassenger = me !== null && passengers.includes(me);
-          const isFull = passengers.length >= (r.seats ?? 3);
+          const isFull = passengers.length >= capacity;
+          const busy = rideBusy === r.id;
+          const Icon = r.type === "car" ? CarIcon : CabIcon;
 
           return (
             <Card key={r.id} className="flex flex-col gap-space-sm">
-              <div className="flex items-start justify-between gap-space-sm">
-                <div>
-                  <h3 className="font-semibold">
+              <div className="flex items-start gap-space-sm">
+                <Icon className="mt-0.5 h-6 w-6" />
+                <div className="min-w-0 flex-1">
+                  <h3 className="font-semibold break-words">
                     {r.type === "car" ? "Sober driver car" : "Cab pool"}
                     {r.area ? ` · ${r.area}` : ""}
                   </h3>
-                  <p className="text-sm text-muted">
-                    {r.depart_at ? formatIst(r.depart_at) : "Time TBD"} · {passengers.length}/{r.seats ?? 3} seats filled
+                  <p className="text-sm text-muted tabular-nums">
+                    {r.depart_at ? `Leaves ${formatIst(r.depart_at)} IST` : "Time TBD"}
                   </p>
                   {r.type === "car" && r.driver_id && (
-                    <p className="text-sm text-muted">
+                    <p className="text-sm break-words text-muted">
                       Driver: {names.get(r.driver_id) ?? "—"}
                       {isDriver ? " (you)" : ""}
                     </p>
                   )}
                 </div>
-                <span className="shrink-0 text-sm font-medium tabular-nums">
-                  {total > 0 ? `Total ${formatInr(total)}` : "Free"}
-                </span>
+                <div className="flex shrink-0 flex-col items-end gap-space-xs">
+                  <Chip className={isFull ? "bg-muted/14 text-muted" : "bg-success/14 text-success"}>
+                    {isFull ? "Full" : seatsFree(capacity - passengers.length)}
+                  </Chip>
+                  {total > 0 && passengers.length > 0 && (
+                    <Chip className="bg-raised text-text">
+                      {formatInr(farePerHead(total, passengers.length))} each
+                    </Chip>
+                  )}
+                </div>
               </div>
 
-              {passengers.length > 0 && (
-                <ul className="divide-y divide-border text-sm">
-                  {passengers.map((pid) => (
-                    <li key={pid} className="flex items-center justify-between gap-space-sm py-space-xs">
-                      <span>
-                        {names.get(pid) ?? "—"}
-                        {pid === me && <span className="text-muted"> (you)</span>}
-                        {pid.startsWith("demo-") && <span className="text-muted"> (demo)</span>}
-                      </span>
-                      <span className="tabular-nums text-muted">
-                        {total > 0 ? formatInr(shares[pid] ?? 0) : "Free"}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              {passengers.length > 0 && <DropTimeline ride={r} names={names} seatOf={seatOf} me={me} />}
+
+              <p className="text-sm text-muted tabular-nums">
+                {total > 0 ? `Total ${formatInr(total)}` : "No fare"} · {passengers.length} of {capacity} seats taken
+              </p>
 
               {rideError?.rideId === r.id && (
                 <p role="alert" className="text-sm text-danger">
@@ -363,16 +397,16 @@ export default function RidesTab({ groupId }: { groupId: string }) {
               )}
 
               {isDriver ? (
-                <Button variant="secondary" block disabled={rideBusy === r.id} onClick={() => leaveRide(r.id)}>
-                  {rideBusy === r.id ? "Cancelling…" : "Cancel car ride"}
+                <Button variant="secondary" block disabled={busy} onClick={() => leaveRide(r.id)}>
+                  {busy ? "Cancelling…" : "Cancel car ride"}
                 </Button>
               ) : isPassenger ? (
-                <Button variant="secondary" block disabled={rideBusy === r.id} onClick={() => leaveRide(r.id)}>
-                  {rideBusy === r.id ? "Leaving…" : "Leave ride"}
+                <Button variant="secondary" block disabled={busy} onClick={() => leaveRide(r.id)}>
+                  {busy ? "Leaving…" : "Leave ride"}
                 </Button>
               ) : (
-                <Button block disabled={isFull || rideBusy === r.id} onClick={() => joinRide(r.id)}>
-                  {isFull ? "Full" : rideBusy === r.id ? "Joining…" : "Join ride"}
+                <Button block disabled={isFull || busy} onClick={() => joinRide(r.id)}>
+                  {isFull ? "Full" : busy ? "Joining…" : "Join ride"}
                 </Button>
               )}
             </Card>
@@ -380,5 +414,102 @@ export default function RidesTab({ groupId }: { groupId: string }) {
         })}
       </div>
     </section>
+  );
+}
+
+function seatsFree(n: number): string {
+  return `${n} ${n === 1 ? "seat" : "seats"} free`;
+}
+
+function Chip({ className, children }: { className: string; children: ReactNode }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded-full px-space-sm py-[3px] text-xs font-semibold whitespace-nowrap tabular-nums",
+        className,
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+function MemberName({ id, name, me }: { id: string; name: string; me: string | null }) {
+  return (
+    <>
+      {name}
+      {id === me && <span className="font-normal text-muted"> (you)</span>}
+      {id.startsWith("demo-") && <span className="font-normal text-muted"> (demo)</span>}
+    </>
+  );
+}
+
+/** Pickup, then each rider with a dot in their scarf colour, their arrival time (if known) and fare share. */
+function DropTimeline({
+  ride,
+  names,
+  seatOf,
+  me,
+}: {
+  ride: RideRow;
+  names: Map<string, string>;
+  seatOf: Map<string, number>;
+  me: string | null;
+}) {
+  const passengers = ride.passenger_ids ?? [];
+  const total = Number(ride.total_fare ?? 0);
+  const shares = ride.fare_shares ?? splitFareFairly(total, passengers);
+  const ordered = (ride.drop_order ?? []).filter((id) => passengers.includes(id));
+  const riders = [...new Set([...ordered, ...passengers])];
+
+  return (
+    <div className="flex flex-col gap-space-xs">
+      <ol className="text-sm">
+        <Stop colour="var(--primary)">
+          <span className="min-w-0 flex-1 font-semibold">Pickup</span>
+          <span className="shrink-0 font-semibold tabular-nums">
+            {ride.depart_at ? formatTimeIst(ride.depart_at) : "Time TBD"}
+          </span>
+        </Stop>
+        {riders.map((id, i) => {
+          const seat = seatOf.get(id);
+          const eta = ride.eta_by_member?.[id];
+          return (
+            <Stop
+              key={id}
+              colour={seat === undefined ? "var(--control)" : memberColour(seat)}
+              last={i === riders.length - 1}
+            >
+              <span className="min-w-0 flex-1 break-words">
+                <span className="font-semibold">
+                  <MemberName id={id} name={names.get(id) ?? "—"} me={me} />
+                </span>
+                {eta && <span className="text-muted tabular-nums"> · ~{formatTimeIst(eta)}</span>}
+              </span>
+              {total > 0 && (
+                <span className="shrink-0 text-muted tabular-nums">{formatInr(shares[id] ?? 0)}</span>
+              )}
+            </Stop>
+          );
+        })}
+      </ol>
+      {/* The API stores the order people joined, not a route order. */}
+      {riders.length > 1 && <p className="text-xs text-muted">Drops in joining order</p>}
+    </div>
+  );
+}
+
+/** One timeline row. The line runs from its dot down to the next one. */
+function Stop({ colour, last = false, children }: { colour: string; last?: boolean; children: ReactNode }) {
+  return (
+    <li className={cn("relative flex gap-space-sm", !last && "pb-space-sm")}>
+      {!last && <span aria-hidden="true" className="absolute top-4 -bottom-1 left-[5px] w-0.5 bg-border" />}
+      <span
+        aria-hidden="true"
+        className="mt-1 h-3 w-3 shrink-0 rounded-full border-[3px] bg-surface"
+        style={{ borderColor: colour }}
+      />
+      {children}
+    </li>
   );
 }
