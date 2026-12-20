@@ -1,0 +1,153 @@
+/*
+ * AfterParty winter tokens. Paste into src/app/globals.css (on the branch based on main),
+ * replacing its :root colour block, and add the light block and the @theme lines below.
+ * Keep every token name main already uses: the "aliases" section maps main's Midnight
+ * Countdown names (gold, violet, success-text, danger-text, …) onto winter values, so
+ * existing components keep working while you restyle them.
+ */
+:root {
+  color-scheme: dark;
+
+  /* surfaces */
+  --background: #0b1226;
+  --surface: #141c36;
+  --raised: #1d2650;
+  --sky: linear-gradient(180deg, #0a1226 0%, #10163a 55%, #1a1642 100%);
+  --header: rgba(10, 18, 38, 0.55);
+  --tint: rgba(140, 196, 240, 0.1);
+
+  /* text and lines */
+  --text: #eef2f8;
+  --muted: #9eacc4;
+  --border: #243150;
+  --control: #5d6e8e;
+
+  /* roles */
+  --primary: #d6e6f7;
+  --on-primary: #0b1a2e;
+  --info: #8cc4f0;
+  --success: #86d39b;
+  --warning: #f2b84b;
+  --danger: #ff9c8a;
+  --sos: #cf3f32;
+  --on-sos: #ffffff;
+
+  /* winter */
+  --snow: #c9d8ee;
+  --moon: #f3e9cf;
+  --aurora-a: #5ce0c0;
+  --aurora-b: #9b7cf2;
+  --lantern: #f5c46b;
+  --scarf: #d9645a;
+  --beak: #e9a23b;
+  --penguin-body: #2a3863;
+  --penguin-belly: #eef2f8;
+  --penguin-line: #8a9bc4;
+
+  /* member scarf colours, by seat order */
+  --member-1: #f28b7a;
+  --member-2: #5cc8b8;
+  --member-3: #f2b84b;
+  --member-4: #b39df2;
+  --member-5: #7cb8f2;
+
+  /* aliases for names main already uses */
+  --gold: var(--warning);
+  --on-gold: #0b1026;
+  --violet: var(--member-4);
+  --success-text: var(--success);
+  --danger-text: var(--danger);
+
+  /* radius and spacing (unchanged names) */
+  --corner-sm: 0.25rem;
+  --corner-md: 0.5rem;
+  --corner-lg: 0.75rem;
+  --corner-card: 1rem;
+  --space-xs: 0.25rem;
+  --space-sm: 0.5rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2rem;
+
+  /* motion */
+  --motion-press: 120ms ease;
+  --motion-switch: 180ms ease;
+  --motion-toast: 350ms ease-out;
+  --motion-page: 380ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --motion-pop: 550ms cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --background: #f3f6fa;
+  --surface: #ffffff;
+  --raised: #e8eef5;
+  --sky: #f3f6fa;
+  --header: rgba(243, 246, 250, 0.85);
+  --tint: rgba(31, 95, 148, 0.07);
+
+  --text: #0f1b2d;
+  --muted: #4e5c74;
+  --border: #d5dee9;
+  --control: #7d8ba3;
+
+  --primary: #13294b;
+  --on-primary: #ffffff;
+  --info: #1f5f94;
+  --success: #1f6b3a;
+  --warning: #854d00;
+  --danger: #a8321f;
+  --sos: #b92f23;
+  --on-sos: #ffffff;
+
+  --snow: #9db6d6;
+  --moon: #f3e9cf;
+  --aurora-a: #5ce0c0;
+  --aurora-b: #9b7cf2;
+  --lantern: #f5c46b;
+  --scarf: #b23b3b;
+  --beak: #d48a1e;
+  --penguin-body: #0f1b2d;
+  --penguin-belly: #ffffff;
+  --penguin-line: #0f1b2d;
+
+  --member-1: #c2543f;
+  --member-2: #16806f;
+  --member-3: #9a6100;
+  --member-4: #6b4fc0;
+  --member-5: #2467a8;
+}
+
+/* Add these lines inside the existing `@theme inline { … }` block (keep main's existing
+   lines such as --color-gold, --color-success-fill and --color-danger-fill). */
+/*
+  --color-raised: var(--raised);
+  --color-control: var(--control);
+  --color-sos: var(--sos);
+  --color-on-sos: var(--on-sos);
+  --color-tint: var(--tint);
+  --color-header: var(--header);
+  --color-snow: var(--snow);
+  --color-member-1: var(--member-1);
+  --color-member-2: var(--member-2);
+  --color-member-3: var(--member-3);
+  --color-member-4: var(--member-4);
+  --color-member-5: var(--member-5);
+  --color-penguin-body: var(--penguin-body);
+  --color-penguin-belly: var(--penguin-belly);
+  --radius-card: var(--corner-card);
+  On main, layout.tsx names the font variables --font-sans and --font-display directly:
+  keep those variable names and just load Inter and Space Grotesk into them.
+*/
+
+/* Page background: the sky in dark, the plain ground in light. */
+/*
+@layer base {
+  body { background: var(--sky); background-attachment: fixed; }
+}
+*/
+
+/* Fonts: in src/app/layout.tsx (main) replace DM Sans with Inter (variable --font-sans) and
+   Bricolage Grotesque with Space Grotesk (variable --font-display), subsets latin and
+   latin-ext so ₹ renders. */
