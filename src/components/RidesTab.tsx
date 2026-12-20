@@ -6,8 +6,7 @@ import { backend, myUserId, type GroupEventRow, type MemberRow, type RideRow } f
 import { loadPairingConfig } from "@/lib/pairingConfig";
 import { formatInr, splitFareFairly } from "@/lib/rides";
 import { formatIst, formatTimeIst, istLocalToIso } from "@/lib/time";
-import { EmptyRidesIllustration } from "./FestiveEffects";
-import { Button, Card, Input, Select, Switch } from "./ui";
+import { Button, Card, Input, PenguinMark, Select, Switch } from "./ui";
 
 const RIDES_CONFIG = loadPairingConfig().rides;
 
@@ -303,7 +302,7 @@ export default function RidesTab({ groupId }: { groupId: string }) {
         <h2 className="font-semibold">Available rides ({rides.length})</h2>
         {rides.length === 0 && (
           <Card className="flex flex-col items-center gap-space-sm text-center">
-            <EmptyRidesIllustration />
+            <PenguinMark className="h-14 w-14" />
             <p className="font-display text-base font-semibold text-text">No rides yet</p>
             <p className="text-sm text-muted">Be the first sober driver or start a cab pool above.</p>
           </Card>

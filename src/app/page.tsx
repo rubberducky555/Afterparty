@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
-import { EmptyGroupsIllustration, SnowBackdrop, StringLights } from "@/components/FestiveEffects";
+import { Moon, NightSky, Snowfall } from "@/components/FestiveEffects";
 import { PlaceSearch } from "@/components/PlaceSearch";
-import { Button, buttonClass, Card, Input, cn } from "@/components/ui";
+import { Button, buttonClass, Card, Input, PenguinMark, cn } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { backend, getMyProfile, needsProfileSetup, type GroupRow } from "@/lib/backend";
 import { formatIst, istLocalToIso } from "@/lib/time";
@@ -74,19 +74,23 @@ export default function HomePage() {
 
   return (
     <main className="relative mx-auto flex max-w-md flex-col gap-space-lg overflow-x-clip p-space-md md:max-w-[1200px] md:px-space-lg">
-      <SnowBackdrop />
-      <div className="aurora-hero overflow-hidden rounded-2xl p-space-md md:px-space-lg">
-        <StringLights />
-        <header className="mt-space-sm flex items-center justify-between gap-space-sm">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gold">AfterParty · NYE</p>
-            <h1 className="font-display text-2xl font-bold md:text-3xl">My groups</h1>
-          </div>
+      <NightSky />
+      <Snowfall count={10} className="bottom-auto -z-10 h-36" />
+      <header>
+        <div className="flex min-h-11 items-center justify-between gap-space-sm">
+          <p className="flex items-center gap-space-sm font-display font-semibold">
+            <PenguinMark />
+            AfterParty
+          </p>
           <Link href="/profile" className="text-sm font-medium text-info underline">
             Profile
           </Link>
-        </header>
-      </div>
+        </div>
+        <div className="mt-space-md flex items-center justify-between gap-space-sm">
+          <h1 className="font-display text-2xl font-bold md:text-3xl">My groups</h1>
+          <Moon />
+        </div>
+      </header>
 
       <div className="flex flex-col gap-space-lg md:grid md:grid-cols-[minmax(0,1fr)_360px] md:items-start">
         <div className="flex min-w-0 flex-col gap-space-md">
@@ -94,7 +98,7 @@ export default function HomePage() {
           {!groups && !error && <p className="text-muted">Loading…</p>}
           {groups?.length === 0 && (
             <Card className="flex flex-col items-center gap-space-sm text-center">
-              <EmptyGroupsIllustration />
+              <PenguinMark className="h-14 w-14" />
               <p className="font-display text-base font-semibold text-text">No groups yet</p>
               <p className="text-sm text-muted">Create one below, or open an invite link from a friend.</p>
             </Card>

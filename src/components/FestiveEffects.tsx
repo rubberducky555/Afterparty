@@ -1,185 +1,145 @@
 "use client";
 
+import Link from "next/link";
 import type { CSSProperties } from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { cn, memberColour, memberInitial, PenguinMark, SnowflakeIcon, type MemberMark } from "./ui";
 
-const TARGET_MIDNIGHT_MS = Date.parse("2027-01-01T00:00:00+05:30");
+/*
+ * The winter set (specs: .claude/skills/afterparty-ui/references/winter-effects.md).
+ * Never use any of it on SOS, the Fake call screen, /s/[token] or the escalation card.
+ */
 
-const SNOWFLAKES = [
-  { left: "4%", size: 3, duration: "13s", delay: "-2s" },
-  { left: "12%", size: 4, duration: "16s", delay: "-8s" },
-  { left: "21%", size: 3, duration: "14s", delay: "-4s" },
-  { left: "32%", size: 5, duration: "18s", delay: "-11s" },
-  { left: "44%", size: 3, duration: "15s", delay: "-6s" },
-  { left: "56%", size: 4, duration: "17s", delay: "-1s" },
-  { left: "67%", size: 3, duration: "13.5s", delay: "-9s" },
-  { left: "77%", size: 4, duration: "19s", delay: "-5s" },
-  { left: "86%", size: 3, duration: "14.5s", delay: "-12s" },
-  { left: "94%", size: 4, duration: "16.5s", delay: "-3s" },
-];
+/** Repeatable 0–1 noise, so the server and the browser draw the same sky. */
+function noise(n: number): number {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+}
 
-const STARS = [
-  { top: "14%", left: "5%", size: 3, delay: "0s" },
-  { top: "28%", left: "11%", size: 2, delay: "1.4s" },
-  { top: "62%", left: "6%", size: 3, delay: "2.3s" },
-  { top: "18%", left: "91%", size: 3, delay: "0.7s" },
-  { top: "40%", left: "95%", size: 2, delay: "1.9s" },
-  { top: "74%", left: "92%", size: 3, delay: "2.9s" },
-];
+const STARS = Array.from({ length: 48 }, (_, i) => ({
+  x: `${(noise(i) * 100).toFixed(1)}%`,
+  y: `${(noise(i + 100) * 100).toFixed(1)}%`,
+  r: [0.6, 0.8, 1, 1.2][i % 4],
+  opacity: [0.35, 0.5, 0.7][i % 3],
+}));
 
-const STRING_LIGHTS = [
-  { color: "bg-gold", delay: "0s" },
-  { color: "bg-danger-fill", delay: "0.4s" },
-  { color: "bg-info", delay: "0.8s" },
-  { color: "bg-success-fill", delay: "1.2s" },
-  { color: "bg-violet", delay: "1.6s" },
-  { color: "bg-gold", delay: "2.0s" },
-  { color: "bg-danger-fill", delay: "0.6s" },
-  { color: "bg-info", delay: "1.0s" },
-  { color: "bg-success-fill", delay: "1.4s" },
-  { color: "bg-violet", delay: "0.2s" },
-  { color: "bg-gold", delay: "1.1s" },
-  { color: "bg-danger-fill", delay: "1.7s" },
-  { color: "bg-info", delay: "0.5s" },
-  { color: "bg-success-fill", delay: "2.2s" },
-];
-
-const CONFETTI = [
-  { tx: "-74px", ty: "-68px", rot: "-45deg", bg: "bg-gold" },
-  { tx: "-48px", ty: "-96px", rot: "60deg", bg: "bg-danger-fill" },
-  { tx: "-18px", ty: "-88px", rot: "-30deg", bg: "bg-info" },
-  { tx: "12px", ty: "-98px", rot: "75deg", bg: "bg-gold" },
-  { tx: "46px", ty: "-82px", rot: "-55deg", bg: "bg-success-fill" },
-  { tx: "76px", ty: "-60px", rot: "40deg", bg: "bg-violet" },
-  { tx: "-62px", ty: "-28px", rot: "85deg", bg: "bg-gold" },
-  { tx: "64px", ty: "-26px", rot: "-70deg", bg: "bg-danger-fill" },
-  { tx: "-32px", ty: "-44px", rot: "25deg", bg: "bg-info" },
-  { tx: "32px", ty: "-42px", rot: "-35deg", bg: "bg-gold" },
-];
-
-/** Original minimal spark/star brand mark for AfterParty header. */
-export function AfterPartyLogo() {
+/** Faint, still stars behind a whole screen. Dark theme only. */
+export function NightSky() {
   return (
-    <svg viewBox="0 0 32 32" className="h-8 w-8 shrink-0" fill="none" aria-hidden="true">
-      <rect width="32" height="32" rx="10" className="fill-surface stroke-gold/70" strokeWidth="1.5" />
-      <path d="M16 6l2.4 7.6L26 16l-7.6 2.4L16 26l-2.4-7.6L6 16l7.6-2.4L16 6Z" className="fill-gold" />
-      <circle cx="24" cy="8" r="2" className="fill-danger-fill" />
+    <svg aria-hidden="true" className="dark-only pointer-events-none fixed inset-0 -z-10 h-full w-full fill-text">
+      {STARS.map((s, i) => (
+        <circle key={i} cx={s.x} cy={s.y} r={s.r} opacity={s.opacity} />
+      ))}
     </svg>
   );
 }
 
-/**
- * Full-page festive background: corner aurora/firework glows, drifting snowflakes, twinkling stars,
- * and quiet low-opacity geometric holiday art on large screens (never reduces text contrast).
- */
-export function SnowBackdrop() {
+/** Crescent moon, dark theme only. Place it top right with `className`, clear of every control. */
+export function Moon({ className }: { className?: string }) {
+  const mask = useId();
   return (
-    <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-      <div className="corner-glow-tl" />
-      <div className="corner-glow-tr" />
-      <div className="corner-glow-br" />
-
-      {STARS.map((s, i) => (
-        <span
-          key={`star-${i}`}
-          className="star-dot"
-          style={{
-            top: s.top,
-            left: s.left,
-            width: `${s.size}px`,
-            height: `${s.size}px`,
-            animationDelay: s.delay,
-          }}
-        />
-      ))}
-
-      {SNOWFLAKES.map((f, i) => (
-        <span
-          key={`snow-${i}`}
-          className="snowflake"
-          style={{
-            left: f.left,
-            width: `${f.size}px`,
-            height: `${f.size}px`,
-            animationDuration: f.duration,
-            animationDelay: f.delay,
-          }}
-        />
-      ))}
-
-      {/* Quiet low-opacity "2027" watermark outline behind desktop/widescreen margins */}
-      <svg
-        viewBox="0 0 900 220"
-        className="fixed bottom-4 left-1/2 hidden w-[min(92vw,1200px)] -translate-x-1/2 opacity-[0.06] lg:block"
-        fill="none"
-      >
-        <text
-          x="50%"
-          y="78%"
-          textAnchor="middle"
-          stroke="currentColor"
-          strokeWidth="2.5"
-          className="fill-none font-display text-[170px] font-bold tracking-[0.14em] text-gold"
-        >
-          2027
-        </text>
-      </svg>
-
-      {/* Quiet geometric gift box (bottom-left margin, large screens) */}
-      <svg viewBox="0 0 120 120" className="fixed bottom-12 left-6 hidden h-28 w-28 opacity-[0.09] xl:block" fill="none">
-        <rect x="20" y="48" width="80" height="54" rx="8" stroke="currentColor" strokeWidth="2.5" className="text-gold" />
-        <rect x="14" y="34" width="92" height="16" rx="5" stroke="currentColor" strokeWidth="2.5" className="text-danger-fill" />
-        <line x1="60" y1="34" x2="60" y2="102" stroke="currentColor" strokeWidth="2.5" className="text-gold" />
-        <path d="M60 34C50 18 34 18 36 30C38 35 50 34 60 34ZM60 34C70 18 86 18 84 30C82 35 70 34 60 34Z" stroke="currentColor" strokeWidth="2.5" className="text-danger-fill" />
-      </svg>
-
-      {/* Quiet geometric baubles (top-right margin, large screens) */}
-      <svg viewBox="0 0 120 150" className="fixed right-6 top-28 hidden h-36 w-28 opacity-[0.09] xl:block" fill="none">
-        <line x1="42" y1="0" x2="42" y2="44" stroke="currentColor" strokeWidth="1.8" className="text-gold" />
-        <rect x="35" y="42" width="14" height="8" rx="2" stroke="currentColor" strokeWidth="1.8" className="text-gold" />
-        <circle cx="42" cy="76" r="26" stroke="currentColor" strokeWidth="2.2" className="text-info" />
-        <path d="M18 76h48" stroke="currentColor" strokeWidth="1.8" strokeDasharray="4 4" className="text-gold" />
-
-        <line x1="88" y1="0" x2="88" y2="66" stroke="currentColor" strokeWidth="1.8" className="text-gold" />
-        <rect x="82" y="64" width="12" height="7" rx="2" stroke="currentColor" strokeWidth="1.8" className="text-gold" />
-        <circle cx="88" cy="94" r="22" stroke="currentColor" strokeWidth="2.2" className="text-danger-fill" />
-        <circle cx="88" cy="94" r="8" stroke="currentColor" strokeWidth="1.6" className="text-gold" />
-      </svg>
-    </div>
+    <svg aria-hidden="true" viewBox="0 0 26 26" className={cn("dark-only pointer-events-none h-[26px] w-[26px]", className)}>
+      <mask id={mask}>
+        <circle cx="13" cy="13" r="13" fill="white" />
+        <circle cx="19" cy="8" r="11.5" fill="black" />
+      </mask>
+      <circle cx="13" cy="13" r="13" mask={`url(#${mask})`} style={{ fill: "var(--moon)" }} />
+    </svg>
   );
 }
 
-/** Tiny decorative string-light dots spanning full width of the header. */
-export function StringLights() {
+/** Two still bands of light behind the header, dark theme only. Only for Live and Everyone home. */
+export function Aurora({ className }: { className?: string }) {
+  const gradient = useId();
+  const fill = `url(#${gradient})`;
   return (
-    <div aria-hidden="true" className="flex w-full items-center justify-around px-space-sm pt-space-xs">
-      {STRING_LIGHTS.map((light, i) => (
-        <span
-          key={i}
-          className={`string-dot h-2 w-2 rounded-full ${light.color} ${i >= 9 ? "hidden md:inline-block" : ""}`}
-          style={{ animationDelay: light.delay }}
-        />
-      ))}
-    </div>
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 390 190"
+      preserveAspectRatio="none"
+      className={cn("dark-only pointer-events-none absolute inset-x-0 top-0 -z-10 h-[190px] w-full", className)}
+    >
+      <defs>
+        <linearGradient id={gradient}>
+          <stop offset="0" stopOpacity="0" style={{ stopColor: "var(--aurora-a)" }} />
+          <stop offset="0.4" stopOpacity="0.22" style={{ stopColor: "var(--aurora-a)" }} />
+          <stop offset="0.75" stopOpacity="0.2" style={{ stopColor: "var(--aurora-b)" }} />
+          <stop offset="1" stopOpacity="0" style={{ stopColor: "var(--aurora-b)" }} />
+        </linearGradient>
+      </defs>
+      <path
+        d="M-20 150 C 80 70, 160 170, 250 100 S 380 60, 420 110 L 420 140 C 360 100, 300 150, 230 140 S 90 130, -20 190 Z"
+        fill={fill}
+      />
+      <path
+        d="M-20 120 C 90 60, 180 140, 270 80 S 380 50, 420 80 L 420 95 C 340 70, 280 120, 200 112 S 60 110, -20 140 Z"
+        fill={fill}
+        opacity="0.6"
+      />
+    </svg>
   );
 }
 
-function countdownParts(nowMs: number) {
-  const diff = Math.max(0, TARGET_MIDNIGHT_MS - nowMs);
-  const totalSec = Math.floor(diff / 1000);
+/** Slow snow filling its nearest positioned parent. `fast` is only for the shaken snow globe. */
+export function Snowfall({ count = 16, fast = false, className }: { count?: number; fast?: boolean; className?: string }) {
+  return (
+    <span aria-hidden="true" className={cn("snowfall pointer-events-none absolute inset-0 overflow-hidden", className)}>
+      {Array.from({ length: count }, (_, i) => {
+        const size = [2, 2.5, 3, 3.5][i % 4];
+        const y = Math.round(noise(i + 200) * 100);
+        const duration = fast ? 2 + noise(i + 300) * 3 : 9 + noise(i + 300) * 9;
+        return (
+          <span
+            key={i}
+            className="snowflake"
+            style={
+              {
+                "--y": y,
+                top: `${y}%`,
+                left: `${(noise(i + 400) * 100).toFixed(1)}%`,
+                width: size,
+                height: size,
+                opacity: [0.35, 0.5, 0.7][i % 3],
+                animationDuration: `${duration.toFixed(1)}s`,
+                animationDelay: `${(-noise(i + 500) * duration).toFixed(1)}s`,
+              } as CSSProperties
+            }
+          />
+        );
+      })}
+    </span>
+  );
+}
+
+const NEW_YEAR = "2027-01-01T00:00:00+05:30";
+const NEW_YEAR_ENDS_MS = Date.parse("2027-01-02T00:00:00+05:30");
+
+function countdownCells(leftMs: number): { value: string; label: string }[] {
+  const totalSec = Math.floor(leftMs / 1000);
   const days = Math.floor(totalSec / 86_400);
-  const hours = Math.floor((totalSec % 86_400) / 3600);
-  const mins = Math.floor((totalSec % 3600) / 60);
-  const secs = totalSec % 60;
   const pad = (n: number) => String(n).padStart(2, "0");
-  return { done: diff === 0, days, hours: pad(hours), mins: pad(mins), secs: pad(secs) };
+  return [
+    ...(days > 0 ? [{ value: String(days), label: "days" }] : []),
+    { value: pad(Math.floor((totalSec % 86_400) / 3600)), label: "hours" },
+    { value: pad(Math.floor((totalSec % 3600) / 60)), label: "min" },
+    { value: pad(totalSec % 60), label: "sec" },
+  ];
 }
 
+const UNMOUNTED_CELLS = ["days", "hours", "min", "sec"].map((label) => ({ value: "--", label }));
+
 /**
- * Hero countdown to midnight 31 Dec (IST).
- * Days, hours, minutes and seconds are rendered in separate blocks, each with its label directly underneath.
+ * Countdown card. With `party`, it counts down to that start time and disappears once it passes (the
+ * caller then shows "Night is on"); `href` makes the card a link to the group. Without `party`, it
+ * counts down to New Year in IST, greets 2027, and disappears after 1 January.
  */
-export function MidnightCountdown({ className = "" }: { className?: string }) {
+export function MidnightCountdown({
+  party,
+  className,
+}: {
+  party?: { startsAt: string; label: string; href?: string };
+  className?: string;
+}) {
   const [nowMs, setNowMs] = useState<number | null>(null);
 
   useEffect(() => {
@@ -191,114 +151,162 @@ export function MidnightCountdown({ className = "" }: { className?: string }) {
     };
   }, []);
 
-  const t = nowMs === null ? null : countdownParts(nowMs);
-  const blocks =
-    t === null
-      ? [
-          { value: "--", label: "days", tone: "text-text" },
-          { value: "--", label: "hrs", tone: "text-text" },
-          { value: "--", label: "min", tone: "text-text" },
-          { value: "--", label: "sec", tone: "text-info" },
-        ]
-      : [
-          ...(t.days > 0 ? [{ value: String(t.days), label: "days", tone: "text-text" }] : []),
-          { value: t.hours, label: "hrs", tone: "text-text" },
-          { value: t.mins, label: "min", tone: "text-text" },
-          { value: t.secs, label: "sec", tone: "text-info" },
-        ];
+  const leftMs = nowMs === null ? null : Date.parse(party?.startsAt ?? NEW_YEAR) - nowMs;
+  const done = leftMs !== null && leftMs <= 0;
+  if (done && (party || nowMs! >= NEW_YEAR_ENDS_MS)) return null;
 
-  return (
-    <div
-      className={`aurora-hero overflow-hidden rounded-2xl px-space-sm py-space-md text-center md:px-space-lg md:py-space-lg ${className}`}
-    >
-      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gold">
-        {t?.done ? "Happy New Year · Stay safe" : "Countdown to 2027 · IST"}
-      </p>
-
-      {t?.done ? (
-        <p className="mt-space-xs font-display text-2xl font-bold text-text md:text-4xl">Welcome, 2027 ✨</p>
+  const card = cn("relative block overflow-hidden rounded-card border border-warning/40 bg-surface p-space-md text-center", className);
+  const content = (
+    <>
+      <span aria-hidden="true" className="light-edge absolute inset-x-0 top-0" />
+      {done ? (
+        <span className="block font-display text-2xl font-semibold">Welcome, 2027 · Stay safe</span>
       ) : (
-        <div className="mx-auto mt-space-sm flex max-w-lg items-stretch justify-center gap-space-xs sm:gap-space-sm md:gap-space-md">
-          {blocks.map((b) => (
-            <div
-              key={b.label}
-              className="flex min-w-[66px] flex-1 flex-col items-center justify-center rounded-xl border border-gold/30 bg-background/65 px-space-xs py-space-sm sm:min-w-[78px] md:min-w-[96px] md:py-space-md"
-            >
-              <span className={`font-display text-2xl font-bold leading-none tabular-nums sm:text-3xl md:text-4xl ${b.tone}`}>
-                {b.value}
+        <>
+          <span className="block text-xs font-semibold tracking-[0.14em] text-warning">
+            {party?.label ?? "COUNTDOWN TO 2027 · IST"}
+          </span>
+          <span className="mx-auto mt-space-sm flex max-w-md">
+            {(leftMs === null ? UNMOUNTED_CELLS : countdownCells(leftMs)).map((c) => (
+              <span key={c.label} className="min-w-0 flex-1">
+                <span
+                  className={cn(
+                    "block font-display text-3xl font-semibold tabular-nums",
+                    c.label === "sec" && "text-warning",
+                  )}
+                >
+                  {c.value}
+                </span>
+                <span className="block text-xs text-muted">{c.label}</span>
               </span>
-              <span className="mt-space-xs text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">
-                {b.label}
-              </span>
-            </div>
-          ))}
-        </div>
+            ))}
+          </span>
+        </>
       )}
+      {!party && (
+        <span className="mt-space-sm block text-sm text-muted">Our night ends when the last friend reaches home.</span>
+      )}
+    </>
+  );
 
-      <p className="mt-space-sm text-xs text-muted md:text-sm">
-        Our night ends when the last friend reaches home.
-      </p>
+  return party?.href ? (
+    <Link href={party.href} className={cn(card, "pressable")}>
+      {content}
+    </Link>
+  ) : (
+    <div className={card}>{content}</div>
+  );
+}
+
+/** One slot per member: a penguin in their scarf once home. `justHomeId` pops in (they just tapped Reached). */
+export function Huddle({ members, justHomeId }: { members: readonly MemberMark[]; justHomeId?: string | null }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-space-sm">
+      <ul aria-label="Who's home" className="flex flex-wrap items-end gap-space-sm">
+        {members.map((m) => (
+          <li key={m.id} className="flex">
+            <span className="sr-only">
+              {m.name}, {m.home ? "home" : "not home yet"}
+            </span>
+            {m.home ? (
+              <span className={cn("flex", m.id === justHomeId && "huddle-pop")}>
+                <PenguinMark scarf={memberColour(m.seat)} className="h-[34px] w-[34px]" />
+              </span>
+            ) : (
+              <span
+                aria-hidden="true"
+                className="flex h-[38px] w-[34px] items-center justify-center rounded-t-full rounded-b-lg border-[1.5px] border-dashed border-control text-xs font-semibold text-muted"
+              >
+                {memberInitial(m.name)}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+      <p className="ml-auto max-w-32 text-right text-xs text-muted">The huddle grows as friends get home</p>
     </div>
   );
 }
 
-/** Gold-and-cranberry confetti burst when someone taps "Reached ✓". */
-export function ConfettiBurst({ active }: { active: boolean }) {
+const BURST = Array.from({ length: 12 }, (_, i) => {
+  const angle = (i / 12) * 2 * Math.PI;
+  const distance = 70 + (i % 3) * 22;
+  return {
+    dx: `${Math.round(Math.cos(angle) * distance)}px`,
+    dy: `${Math.round(Math.sin(angle) * distance * 0.7)}px`,
+    size: 12 + (i % 4) * 2,
+    delay: `${i * 40}ms`,
+  };
+});
+
+/** How long to keep `SnowBurst` active: 1.2 s plus the last flake's delay. */
+export const SNOW_BURST_MS = 1700;
+
+/** A ring of snowflakes when someone taps Reached. */
+export function SnowBurst({ active }: { active: boolean }) {
   if (!active) return null;
   return (
     <div aria-hidden="true" className="pointer-events-none relative h-0 w-full overflow-visible">
-      {CONFETTI.map((p, i) => (
+      {BURST.map((f, i) => (
         <span
           key={i}
-          className={`confetti-piece ${p.bg}`}
+          className="snow-burst absolute left-1/2 flex text-snow"
           style={
-            {
-              "--tx": p.tx,
-              "--ty": p.ty,
-              "--rot": p.rot,
-              animationDelay: `${(i % 4) * 35}ms`,
-            } as CSSProperties
+            { "--dx": f.dx, "--dy": f.dy, width: f.size, height: f.size, animationDelay: f.delay } as CSSProperties
           }
-        />
+        >
+          <SnowflakeIcon className="h-full w-full" />
+        </span>
       ))}
     </div>
   );
 }
 
-/** Gentle firework rings behind the morning "Everyone's home ✓" banner. */
-export function FireworksLayer() {
-  return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl">
-      <span className="firework-burst -top-3 left-4" style={{ animationDelay: "0s" }} />
-      <span className="firework-burst -bottom-4 right-5 border-info" style={{ animationDelay: "1.1s" }} />
-      <span className="firework-burst right-16 top-2 border-danger-fill" style={{ animationDelay: "1.8s" }} />
-    </div>
-  );
-}
+const GLOBE_PENGUIN_SIZES = [30, 38, 46, 38, 30];
+const GLOBE_SETTLE_MS = 5000;
 
-/** Original minimal SVG illustration for empty rides state. */
-export function EmptyRidesIllustration() {
-  return (
-    <svg viewBox="0 0 120 72" className="mx-auto h-16 w-28" fill="none" aria-hidden="true">
-      <circle cx="96" cy="18" r="10" className="fill-gold/25 stroke-gold" strokeWidth="1.5" />
-      <path d="M22 46h76l-8-14a8 8 0 0 0-7-4H40a8 8 0 0 0-7 4l-11 14Z" className="fill-violet/25 stroke-info" strokeWidth="2" strokeLinejoin="round" />
-      <rect x="16" y="45" width="88" height="11" rx="5.5" className="fill-surface stroke-gold" strokeWidth="1.8" />
-      <circle cx="34" cy="56" r="7" className="fill-background stroke-text" strokeWidth="2" />
-      <circle cx="86" cy="56" r="7" className="fill-background stroke-text" strokeWidth="2" />
-      <path d="M18 16l2 5 5 2-5 2-2 5-2-5-5-2 5-2 2-5Z" className="fill-gold" />
-    </svg>
-  );
-}
+/** The Everyone home snow globe. Tapping rocks it and stirs up the snow for a few seconds. */
+export function SnowGlobe({ members }: { members: readonly Pick<MemberMark, "id" | "seat">[] }) {
+  const [shakes, setShakes] = useState(0);
+  const [snowing, setSnowing] = useState(false);
 
-/** Original minimal SVG illustration for empty groups state. */
-export function EmptyGroupsIllustration() {
+  useEffect(() => {
+    if (shakes === 0) return;
+    const timer = setTimeout(() => setSnowing(false), GLOBE_SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [shakes]);
+
   return (
-    <svg viewBox="0 0 120 68" className="mx-auto h-14 w-28" fill="none" aria-hidden="true">
-      <circle cx="60" cy="34" r="22" className="fill-violet/20 stroke-gold" strokeWidth="1.5" strokeDasharray="4 4" />
-      <path d="M60 14l4 11 11 4-11 4-4 11-4-11-11-4 11-4 4-11Z" className="fill-gold/85" />
-      <circle cx="28" cy="24" r="3" className="fill-info" />
-      <circle cx="94" cy="44" r="3.5" className="fill-danger-fill" />
-      <circle cx="90" cy="20" r="2.5" className="fill-success-fill" />
-    </svg>
+    <button
+      type="button"
+      aria-label="Shake the snow globe"
+      onClick={() => {
+        setShakes((n) => n + 1);
+        setSnowing(true);
+      }}
+      className="flex flex-col items-center gap-space-sm rounded-card"
+    >
+      {/* A new key restarts the rocking on every tap */}
+      <span key={shakes} className={cn("flex flex-col items-center", shakes > 0 && "globe-rock")}>
+        <span className="relative block h-[214px] w-[214px] overflow-hidden rounded-full border-2 border-info/45 bg-tint">
+          <Snowfall count={snowing ? 46 : 16} fast={snowing} />
+          <span className="absolute inset-x-[-20px] bottom-[-46px] h-24 rounded-[50%] bg-penguin-belly opacity-90" />
+          <span className="absolute inset-x-0 bottom-[30px] flex items-end justify-center">
+            {members.slice(0, GLOBE_PENGUIN_SIZES.length).map((m, i) => (
+              <span key={m.id} className="penguin-sway flex" style={{ animationDelay: `${i * 0.35}s` }}>
+                <span style={{ width: GLOBE_PENGUIN_SIZES[i], height: GLOBE_PENGUIN_SIZES[i] }}>
+                  <PenguinMark scarf={memberColour(m.seat)} className="h-full w-full" />
+                </span>
+              </span>
+            ))}
+          </span>
+          <svg aria-hidden="true" viewBox="0 0 214 214" className="absolute inset-0 h-full w-full" fill="none">
+            <path d="M28 92 A 82 82 0 0 1 84 30" style={{ stroke: "var(--penguin-belly)" }} strokeWidth="3" strokeLinecap="round" opacity="0.35" />
+          </svg>
+        </span>
+        <span className="relative -mt-2 block h-[26px] w-[156px] rounded-t-[6px] rounded-b-[14px] border bg-raised" />
+      </span>
+      <span className="text-xs text-muted">Tap the globe to shake it</span>
+    </button>
   );
 }

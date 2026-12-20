@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { formatIst } from "@/lib/time";
 import type { NightWrappedData } from "@/lib/wrapped";
-import { FireworksLayer } from "./FestiveEffects";
+import { Snowfall } from "./FestiveEffects";
 import { WrappedRecapContent } from "./NightWrappedCard";
 import { Card } from "./ui";
 
@@ -77,7 +77,7 @@ export function WrappedShareView({ token }: { token: string }) {
   return (
     <main className="mx-auto flex max-w-lg flex-col gap-space-md p-space-md">
       <Card className="relative overflow-hidden border-gold/70">
-        <FireworksLayer />
+        <Snowfall count={10} />
         <WrappedRecapContent data={state.data} />
         <p className="relative z-10 mt-space-sm text-xs text-muted">
           Read-only recap · expires {formatIst(state.expiresAt)} IST

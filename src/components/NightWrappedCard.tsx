@@ -5,7 +5,7 @@ import { api } from "@/lib/api";
 import { backend, myUserId } from "@/lib/backend";
 import { formatIst, formatTimeIst } from "@/lib/time";
 import type { NightWrappedData } from "@/lib/wrapped";
-import { FireworksLayer } from "./FestiveEffects";
+import { Snowfall } from "./FestiveEffects";
 import { Button, Card, Input, Switch } from "./ui";
 
 type WrappedApiResponse = {
@@ -36,15 +36,15 @@ function downloadWrappedImage(data: NightWrappedData): void {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
 
-  const bg = readToken("--color-background", "#0b1026");
-  const surface = readToken("--color-surface", "#141b3a");
-  const border = readToken("--color-border", "#2a3366");
-  const text = readToken("--color-text", "#f6f7fb");
-  const muted = readToken("--color-muted", "#b5bce0");
-  const gold = readToken("--color-gold", "#ffc857");
-  const cyan = readToken("--color-info", "#5ce1e6");
-  const emerald = readToken("--color-success", "#3dd6a4");
-  const violet = readToken("--color-accent", "#8b5cf6");
+  const bg = readToken("--background", "#0b1226");
+  const surface = readToken("--surface", "#141c36");
+  const border = readToken("--border", "#243150");
+  const text = readToken("--text", "#eef2f8");
+  const muted = readToken("--muted", "#9eacc4");
+  const gold = readToken("--warning", "#f2b84b");
+  const cyan = readToken("--info", "#8cc4f0");
+  const emerald = readToken("--success", "#86d39b");
+  const violet = readToken("--aurora-b", "#9b7cf2");
 
   // Midnight aurora backdrop
   const baseGrad = ctx.createLinearGradient(0, 0, width, height);
@@ -348,7 +348,7 @@ export function NightWrappedCard({ groupId, refreshKey = 0 }: { groupId: string;
 
   return (
     <Card className="relative flex flex-col gap-space-md overflow-hidden border-gold/70">
-      <FireworksLayer />
+      <Snowfall count={10} />
       {error && (
         <p role="alert" className="relative z-10 text-sm text-danger">
           {error}

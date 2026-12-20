@@ -1,47 +1,29 @@
+import type { ComponentType } from "react";
 import type { MemberStatus } from "@/lib/types";
 import { cn } from "./cn";
+import { BellIcon, FootprintsIcon, HourglassIcon, HouseIcon, SnowflakeIcon } from "./icons";
 
-const styles: Record<MemberStatus, { label: string; icon: string; className: string }> = {
-  out: {
-    label: "Out",
-    icon: "●",
-    className: "text-muted border-border bg-background/70",
-  },
-  on_the_way: {
-    label: "On the way",
-    icon: "➤",
-    className: "text-info border-info/60 bg-background/75",
-  },
-  late: {
-    label: "Late",
-    icon: "◷",
-    className: "text-warning border-warning/70 bg-background/75",
-  },
-  reached: {
-    label: "Reached",
-    icon: "✓",
-    className: "text-success border-success-fill/80 bg-background/75",
-  },
-  escalated: {
-    label: "Escalated",
-    icon: "▲",
-    className: "text-danger border-danger-fill/80 bg-background/80",
-  },
+const styles: Record<MemberStatus, { label: string; Icon: ComponentType<{ className?: string }>; className: string }> = {
+  out: { label: "Out", Icon: SnowflakeIcon, className: "border-transparent bg-muted/14 text-muted" },
+  on_the_way: { label: "On the way", Icon: FootprintsIcon, className: "border-transparent bg-info/14 text-info" },
+  late: { label: "Late", Icon: HourglassIcon, className: "border-transparent bg-warning/14 text-warning" },
+  reached: { label: "Home", Icon: HouseIcon, className: "border-transparent bg-success/14 text-success" },
+  escalated: { label: "Not home yet", Icon: BellIcon, className: "border-danger bg-danger/14 text-danger" },
 };
 
 /** A member's live status: always pairs colour with an icon and text label. */
 export function StatusChip({ status, className }: { status: MemberStatus; className?: string }) {
-  const s = styles[status];
+  const { label, Icon, className: tone } = styles[status];
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full border px-space-sm py-space-xs text-xs font-semibold tracking-wide",
-        s.className,
+        "inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-space-sm py-[3px] text-xs font-semibold",
+        tone,
         className,
       )}
     >
-      <span aria-hidden="true">{s.icon}</span>
-      <span>{s.label}</span>
+      <Icon className="h-3.5 w-3.5" />
+      {label}
     </span>
   );
 }

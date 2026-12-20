@@ -8,7 +8,7 @@ import { formatDuration, formatTimeIst } from "@/lib/time";
 import { CabAndLocation } from "./CabAndLocation";
 import { CrowdCard } from "./CrowdCard";
 import { FakeCall } from "./FakeCall";
-import { ConfettiBurst, FireworksLayer } from "./FestiveEffects";
+import { SNOW_BURST_MS, SnowBurst } from "./FestiveEffects";
 import { LastMetroBanner } from "./LastMetroBanner";
 import { NightWrappedCard } from "./NightWrappedCard";
 import { SafeSpotsCard } from "./SafeSpotsCard";
@@ -72,7 +72,7 @@ export default function LiveTab({
   const [busy, setBusy] = useState<string | null>(null);
   const [actionNote, setActionNote] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [showConfetti, setShowConfetti] = useState(false);
+  const [showBurst, setShowBurst] = useState(false);
   const [now, setNow] = useState<number | null>(null);
   const [crowdTick, setCrowdTick] = useState(0);
   const [silentSosEnabled, setSilentSosEnabled] = useState(false);
@@ -177,8 +177,8 @@ export default function LiveTab({
         body: action === "late" ? { minutes: LATE_MINUTES } : action === "need-ride" ? {} : undefined,
       });
       if (action === "reached") {
-        setShowConfetti(true);
-        setTimeout(() => setShowConfetti(false), 1200);
+        setShowBurst(true);
+        setTimeout(() => setShowBurst(false), SNOW_BURST_MS);
       }
       if (action === "need-ride") {
         setActionNote(
@@ -268,7 +268,7 @@ export default function LiveTab({
             onSent={refresh}
             onSilentLocationStart={() => setHideOwnLocation(true)}
           />
-          <ConfettiBurst active={showConfetti} />
+          <SnowBurst active={showBurst} />
           {mine?.status === "reached" ? (
             <p className="text-center text-sm font-semibold text-success">You&apos;re checked in as home ✓</p>
           ) : (
@@ -313,7 +313,7 @@ export default function LiveTab({
         </Card>
       </aside>
 
-      {/* Centre Column: pill tabs (md+), errors, morning banner, StartNight, nudge, cab & live location, fake call */}
+      {/* Centre Column: tabs (md+), errors, morning banner, StartNight, nudge, cab & live location, fake call */}
       <div className="order-1 flex min-w-0 flex-col gap-space-md md:col-start-2 md:row-start-1 md:order-2 lg:col-start-2">
         {desktopTabs && <div className="hidden md:block">{desktopTabs}</div>}
 
@@ -324,14 +324,11 @@ export default function LiveTab({
         )}
 
         {allHome && (
-          <Card role="status" className="relative overflow-hidden border-success-fill/80">
-            <FireworksLayer />
-            <div className="relative z-10">
-              <h2 className="font-display text-xl font-bold text-success">Everyone&apos;s home ✓</h2>
-              <p className="text-sm text-text">
-                {home.length}/{members.length} home safe{lastReachedAt && ` by ${formatTimeIst(lastReachedAt)}`}
-              </p>
-            </div>
+          <Card role="status" className="border-success">
+            <h2 className="font-display text-xl font-bold text-success">Everyone&apos;s home ✓</h2>
+            <p className="text-sm text-text">
+              {home.length}/{members.length} home safe{lastReachedAt && ` by ${formatTimeIst(lastReachedAt)}`}
+            </p>
           </Card>
         )}
 

@@ -1,0 +1,72 @@
+import type { ReactNode } from "react";
+import { cn } from "./cn";
+
+type IconProps = { className?: string };
+
+/** One stroke style for every icon. Decorative: put the meaning in text or an `aria-label` next to it. */
+function Icon({ className, children }: IconProps & { children: ReactNode }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={cn("shrink-0", className ?? "h-5 w-5")}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {children}
+    </svg>
+  );
+}
+
+export function SnowflakeIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M12 2v20M3.5 7l17 10M20.5 7l-17 10M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5" />
+    </Icon>
+  );
+}
+
+export function FootprintsIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M7 13.5c-1.4 0-2.4-1.5-2.4-3.4S5.6 6 7 6s2.3 2.1 2.3 4.1-.9 3.4-2.3 3.4zM5.7 16h2.6M17 17.5c-1.4 0-2.3-1.5-2.3-3.4S15.6 10 17 10s2.4 2.1 2.4 4.1-1 3.4-2.4 3.4zM15.7 20h2.6" />
+    </Icon>
+  );
+}
+
+export function HourglassIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9" />
+    </Icon>
+  );
+}
+
+export function HouseIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M4 11l8-6.5 8 6.5v9H4z" />
+      <path d="M10 20v-5h4v5" />
+    </Icon>
+  );
+}
+
+export function BellIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M6 16V11a6 6 0 0112 0v5l2 2H4z" />
+      <path d="M10 21h4" />
+    </Icon>
+  );
+}
+
+export function CloseIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M6 6l12 12M18 6L6 18" />
+    </Icon>
+  );
+}

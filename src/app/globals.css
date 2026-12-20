@@ -1,70 +1,167 @@
 @import "tailwindcss";
 
 /*
- * AfterParty "Midnight Countdown" design tokens (single source of truth).
- * All semantic text/background pairs verified >= 4.5:1 WCAG AA:
- *   Snow #F6F7FB on Midnight #0B1026 = 17.57:1 | on Card #141B3A = 15.72:1
- *   Gold #FFC857 on Midnight #0B1026 = 12.23:1 | Midnight on Gold = 12.23:1
- *   Cyan #5CE1E6 on Midnight #0B1026 = 11.97:1 | on Card #141B3A = 10.71:1
- *   Emerald #1FA37A on Midnight #0B1026 = 5.89:1 | on Card #141B3A = 5.27:1
- *   Midnight #0B1026 on Cranberry #E63462 = 4.51:1
- *   Danger text #FF6B8F on Card #141B3A = 6.21:1 (companion for small cranberry labels)
+ * AfterParty winter night design tokens (single source of truth).
+ * Dark is the default; <html data-theme="light"> switches to the frosty morning theme.
+ * Look, components and motion: .claude/skills/afterparty-ui.
  */
 :root {
-  --background: #0b1026;
-  --surface: #141b3a;
-  --border: #2a3366;
-  --text: #f6f7fb;
-  --muted: #a9b4d6;
+  color-scheme: dark;
 
-  --primary: #e63462;
-  --on-primary: #0b1026;
-  --gold: #ffc857;
-  --on-gold: #0b1026;
-  --success: #1fa37a;
-  --success-text: #3dd6a4;
-  --warning: #ffc857;
-  --info: #5ce1e6;
-  --violet: #8b5cf6;
-  --danger: #e63462;
-  --danger-text: #ff6b8f;
+  /* surfaces */
+  --background: #0b1226;
+  --surface: #141c36;
+  --raised: #1d2650;
+  --sky: linear-gradient(180deg, #0a1226 0%, #10163a 55%, #1a1642 100%);
+  --header: rgba(10, 18, 38, 0.55);
+  --tint: rgba(140, 196, 240, 0.1);
 
-  --corner-sm: 0.5rem;
-  --corner-md: 0.75rem;
-  --corner-lg: 1rem;
-  --corner-2xl: 1rem;
+  /* text and lines */
+  --text: #eef2f8;
+  --muted: #9eacc4;
+  --border: #243150;
+  --control: #5d6e8e;
 
+  /* roles */
+  --primary: #d6e6f7;
+  --on-primary: #0b1a2e;
+  --info: #8cc4f0;
+  --success: #86d39b;
+  --warning: #f2b84b;
+  --danger: #ff9c8a;
+  --sos: #cf3f32;
+  --on-sos: #ffffff;
+
+  /* winter */
+  --snow: #c9d8ee;
+  --moon: #f3e9cf;
+  --aurora-a: #5ce0c0;
+  --aurora-b: #9b7cf2;
+  --lantern: #f5c46b;
+  --scarf: #d9645a;
+  --beak: #e9a23b;
+  --penguin-body: #2a3863;
+  --penguin-belly: #eef2f8;
+  --penguin-line: #8a9bc4;
+
+  /* member scarf colours, by seat order */
+  --member-1: #f28b7a;
+  --member-2: #5cc8b8;
+  --member-3: #f2b84b;
+  --member-4: #b39df2;
+  --member-5: #7cb8f2;
+
+  /* aliases for names main already uses */
+  --gold: var(--warning);
+  --on-gold: var(--on-primary);
+  --violet: var(--member-4);
+  --success-text: var(--success);
+  --danger-text: var(--danger);
+
+  /* radius and spacing (unchanged names) */
+  --corner-sm: 0.25rem;
+  --corner-md: 0.5rem;
+  --corner-lg: 0.75rem;
+  --corner-card: 1rem;
   --space-xs: 0.25rem;
   --space-sm: 0.5rem;
   --space-md: 1rem;
   --space-lg: 1.5rem;
   --space-xl: 2rem;
+
+  /* motion */
+  --motion-press: 120ms ease;
+  --motion-switch: 180ms ease;
+  --motion-toast: 350ms ease-out;
+  --motion-page: 380ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --motion-pop: 550ms cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --background: #f3f6fa;
+  --surface: #ffffff;
+  --raised: #e8eef5;
+  --sky: #f3f6fa;
+  --header: rgba(243, 246, 250, 0.85);
+  --tint: rgba(31, 95, 148, 0.07);
+
+  --text: #0f1b2d;
+  --muted: #4e5c74;
+  --border: #d5dee9;
+  --control: #7d8ba3;
+
+  --primary: #13294b;
+  --on-primary: #ffffff;
+  --info: #1f5f94;
+  --success: #1f6b3a;
+  --warning: #854d00;
+  --danger: #a8321f;
+  --sos: #b92f23;
+  --on-sos: #ffffff;
+
+  --snow: #9db6d6;
+  --moon: #f3e9cf;
+  --aurora-a: #5ce0c0;
+  --aurora-b: #9b7cf2;
+  --lantern: #f5c46b;
+  --scarf: #b23b3b;
+  --beak: #d48a1e;
+  --penguin-body: #0f1b2d;
+  --penguin-belly: #ffffff;
+  --penguin-line: #0f1b2d;
+
+  --member-1: #ab4632;
+  --member-2: #117264;
+  --member-3: #905a00;
+  --member-4: #6b4fc0;
+  --member-5: #2467a8;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-surface: var(--surface);
-  --color-border: var(--border);
+  --color-raised: var(--raised);
+  --color-header: var(--header);
+  --color-tint: var(--tint);
   --color-text: var(--text);
   --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-control: var(--control);
   --color-primary: var(--primary);
   --color-on-primary: var(--on-primary);
-  --color-gold: var(--gold);
-  --color-on-gold: var(--on-gold);
+  --color-info: var(--info);
   --color-success: var(--success-text);
   --color-success-fill: var(--success);
   --color-warning: var(--warning);
-  --color-info: var(--info);
-  --color-violet: var(--violet);
   --color-danger: var(--danger-text);
   --color-danger-fill: var(--danger);
+  --color-sos: var(--sos);
+  --color-on-sos: var(--on-sos);
+  --color-gold: var(--gold);
+  --color-on-gold: var(--on-gold);
+  --color-violet: var(--violet);
+  --color-snow: var(--snow);
+  --color-member-1: var(--member-1);
+  --color-member-2: var(--member-2);
+  --color-member-3: var(--member-3);
+  --color-member-4: var(--member-4);
+  --color-member-5: var(--member-5);
+  --color-penguin-body: var(--penguin-body);
+  --color-penguin-belly: var(--penguin-belly);
 
   --font-sans: var(--font-sans), system-ui, -apple-system, sans-serif;
-  --font-display: var(--font-display), Georgia, serif;
+  --font-display: var(--font-display), system-ui, sans-serif;
+
+  /* The smallest text in the app is 13 px. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.4;
 
   --radius-sm: var(--corner-sm);
   --radius-md: var(--corner-md);
   --radius-lg: var(--corner-lg);
+  --radius-card: var(--corner-card);
 
   --spacing-space-xs: var(--space-xs);
   --spacing-space-sm: var(--space-sm);
@@ -74,9 +171,6 @@
 }
 
 @layer base {
-  :root {
-    color-scheme: dark;
-  }
   *,
   ::before,
   ::after {
@@ -84,14 +178,11 @@
   }
   html {
     -webkit-text-size-adjust: 100%;
-    background: var(--background);
   }
+  /* No background on <html>: the body's then fills the whole canvas, behind the z-index -10 sky layers. */
   body {
-    background:
-      radial-gradient(ellipse 80% 45% at 50% -10%, rgba(139, 92, 246, 0.22), transparent 65%),
-      radial-gradient(ellipse 60% 35% at 15% 15%, rgba(92, 225, 230, 0.12), transparent 60%),
-      radial-gradient(ellipse 55% 30% at 85% 10%, rgba(230, 52, 98, 0.14), transparent 60%),
-      var(--background);
+    background: var(--sky) fixed;
+    background-color: var(--background);
     color: var(--text);
     min-height: 100dvh;
     padding-bottom: env(safe-area-inset-bottom);
@@ -102,224 +193,169 @@
   h1,
   h2,
   h3 {
-    font-family: var(--font-display), Georgia, serif;
-    letter-spacing: -0.015em;
+    font-family: var(--font-display), system-ui, sans-serif;
+    letter-spacing: -0.01em;
   }
   :focus-visible {
     outline: 2px solid var(--info);
     outline-offset: 2px;
   }
+  ::selection {
+    background: var(--primary);
+    color: var(--on-primary);
+  }
 }
 
-/* Aurora hero backdrop for the midnight countdown header */
-.aurora-hero {
-  background:
-    radial-gradient(ellipse 90% 100% at 10% 0%, rgba(139, 92, 246, 0.38), transparent 65%),
-    radial-gradient(ellipse 80% 90% at 90% 10%, rgba(230, 52, 98, 0.32), transparent 65%),
-    radial-gradient(ellipse 70% 80% at 50% 100%, rgba(92, 225, 230, 0.24), transparent 70%),
-    rgba(20, 27, 58, 0.88);
-  border: 1px solid rgba(255, 200, 87, 0.35);
+@layer components {
+  /* Plain card for the /s/[token] emergency share view (calm zone). */
+  .share-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--corner-card);
+  }
+
+  /* Press feedback. Never on SOS. */
+  .pressable {
+    transition: transform var(--motion-press);
+  }
+  .pressable:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  .switch::after {
+    transition: transform var(--motion-switch);
+  }
+
+  /* The row of lights along the countdown's top edge */
+  .light-edge {
+    height: 3px;
+    background: repeating-linear-gradient(90deg, var(--warning) 0 6px, transparent 6px 22px);
+    opacity: 0.8;
+  }
 }
 
-/* Glass card with subtle thin gold-to-cranberry gradient border */
-.festive-card {
-  position: relative;
-  border-radius: 1rem;
-  background: rgba(20, 27, 58, 0.78);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid transparent;
-  background-clip: padding-box;
-  box-shadow: 0 8px 28px rgba(4, 8, 22, 0.35);
-}
-
-.festive-card::before {
-  content: "";
-  position: absolute;
-  inset: -1px;
-  border-radius: inherit;
-  padding: 1px;
-  background: linear-gradient(135deg, rgba(255, 200, 87, 0.45), rgba(42, 51, 102, 0.55) 48%, rgba(230, 52, 98, 0.42));
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
-}
-
-/* Minimal crisp card for /s/[token] emergency share view */
-.share-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 1rem;
-}
-
-/* Soft glow for active gold tab */
-.gold-tab-glow {
-  box-shadow: 0 0 18px rgba(255, 200, 87, 0.38);
-}
-
-/* String light twinkle (transform + opacity only) */
-@keyframes light-twinkle {
+/*
+ * Winter motion: transform and opacity only. Each element's own style is its finished look,
+ * so nothing is missing when the reduced-motion rule below removes the animation.
+ */
+@keyframes penguin-blink {
   0%,
+  93%,
   100% {
-    opacity: 0.55;
-    transform: scale(0.92);
+    transform: scaleY(1);
   }
+  96% {
+    transform: scaleY(0.1);
+  }
+}
+.penguin-eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: penguin-blink 5.5s infinite;
+}
+
+@keyframes penguin-sway {
   50% {
-    opacity: 1;
-    transform: scale(1.08);
+    transform: translateY(-3px);
   }
 }
-
-.string-dot {
-  animation: light-twinkle 2.8s ease-in-out infinite;
+.penguin-sway {
+  animation: penguin-sway 2.8s ease-in-out infinite;
 }
 
-/* Faint corner firework glows */
-.corner-glow-tl {
-  position: fixed;
-  top: -120px;
-  left: -120px;
-  width: 360px;
-  height: 360px;
-  border-radius: 9999px;
-  background: radial-gradient(circle, rgba(139, 92, 246, 0.22), rgba(92, 225, 230, 0.08) 45%, transparent 72%);
-  pointer-events: none;
-}
-
-.corner-glow-tr {
-  position: fixed;
-  top: -100px;
-  right: -120px;
-  width: 380px;
-  height: 380px;
-  border-radius: 9999px;
-  background: radial-gradient(circle, rgba(230, 52, 98, 0.2), rgba(255, 200, 87, 0.08) 45%, transparent 72%);
-  pointer-events: none;
-}
-
-.corner-glow-br {
-  position: fixed;
-  bottom: -140px;
-  right: -100px;
-  width: 360px;
-  height: 360px;
-  border-radius: 9999px;
-  background: radial-gradient(circle, rgba(92, 225, 230, 0.16), rgba(31, 163, 122, 0.08) 45%, transparent 72%);
-  pointer-events: none;
-}
-
-/* Faint twinkling stars */
-@keyframes star-twinkle {
-  0%,
-  100% {
-    opacity: 0.22;
-    transform: scale(0.85);
-  }
-  50% {
-    opacity: 0.85;
-    transform: scale(1.15);
-  }
-}
-
-.star-dot {
-  position: fixed;
-  border-radius: 9999px;
-  background: var(--gold);
-  pointer-events: none;
-  animation: star-twinkle 4.2s ease-in-out infinite;
-  will-change: transform, opacity;
-}
-
-/* Subtle snowfall (transform + opacity only) */
-@keyframes snow-fall {
-  0% {
-    transform: translate3d(0, -10vh, 0);
+@keyframes huddle-pop {
+  from {
+    transform: translateY(12px) scale(0.6);
     opacity: 0;
   }
-  10% {
-    opacity: 0.55;
-  }
-  90% {
+}
+.huddle-pop {
+  animation: huddle-pop var(--motion-pop) 350ms backwards;
+}
+
+@keyframes light-twinkle {
+  50% {
     opacity: 0.45;
   }
-  100% {
-    transform: translate3d(18px, 110vh, 0);
-    opacity: 0;
+}
+.light-twinkle {
+  animation: light-twinkle 2.4s ease-in-out infinite;
+}
+
+/* Flakes rest at --y (% of the box) and fall through its full height; cqh = 1% of that height. */
+.snowfall {
+  container-type: size;
+}
+@keyframes snow-fall {
+  from {
+    transform: translateY(calc(var(--y) * -1cqh - 6px));
+  }
+  to {
+    transform: translateY(calc((100 - var(--y)) * 1cqh + 6px));
   }
 }
-
 .snowflake {
-  position: fixed;
-  top: 0;
+  position: absolute;
   border-radius: 9999px;
-  background: var(--text);
-  pointer-events: none;
+  background: var(--snow);
   animation: snow-fall linear infinite;
-  will-change: transform, opacity;
 }
 
-/* Confetti burst when tapping "Reached ✓" */
-@keyframes confetti-pop {
-  0% {
-    transform: translate3d(0, 0, 0) scale(0.6) rotate(0deg);
+/* Reached: a ring of snowflakes */
+@keyframes snow-burst {
+  from {
+    transform: translate(0, 0) scale(0.5);
     opacity: 1;
   }
-  100% {
-    transform: translate3d(var(--tx), var(--ty), 0) scale(1) rotate(var(--rot));
+  to {
+    transform: translate(var(--dx), var(--dy));
     opacity: 0;
   }
 }
-
-.confetti-piece {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 7px;
-  height: 7px;
-  border-radius: 2px;
-  pointer-events: none;
-  animation: confetti-pop 950ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+.snow-burst {
+  opacity: 0;
+  animation: snow-burst 1.2s ease-out;
 }
 
-/* Fireworks burst for the morning "Everyone's home ✓" banner */
-@keyframes firework-ring {
-  0% {
-    transform: scale(0.2);
-    opacity: 0.9;
+@keyframes globe-rock {
+  15% {
+    transform: rotate(-7deg);
   }
-  70% {
-    opacity: 0.5;
+  35% {
+    transform: rotate(6deg);
   }
-  100% {
-    transform: scale(1.65);
+  55% {
+    transform: rotate(-4deg);
+  }
+  75% {
+    transform: rotate(2deg);
+  }
+}
+.globe-rock {
+  transform-origin: 50% 90%;
+  animation: globe-rock 750ms ease-in-out;
+}
+
+@keyframes toast-in {
+  from {
+    transform: translateY(-10px);
     opacity: 0;
   }
 }
+.toast-in {
+  animation: toast-in var(--motion-toast);
+}
 
-.firework-burst {
-  position: absolute;
-  width: 64px;
-  height: 64px;
-  border-radius: 9999px;
-  border: 2px dashed var(--gold);
-  pointer-events: none;
-  animation: firework-ring 2.6s ease-out infinite;
+/* Stars and aurora exist only in the dark theme. */
+:root[data-theme="light"] .dark-only {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .string-dot,
-  .star-dot,
-  .snowflake,
-  .confetti-piece,
-  .firework-burst {
+  *,
+  ::before,
+  ::after {
     animation: none !important;
-  }
-  .snowflake,
-  .confetti-piece,
-  .firework-burst {
-    display: none !important;
+    transition: none !important;
   }
 }

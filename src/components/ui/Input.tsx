@@ -12,8 +12,8 @@ export function Input({
   const field = (
     <input
       className={cn(
-        "min-h-11 w-full rounded-xl border border-border bg-background/85 px-space-sm py-space-sm text-text placeholder:text-muted",
-        error ? "border-danger-fill" : null,
+        "min-h-12 w-full rounded-lg border bg-raised px-space-sm py-space-sm text-text placeholder:text-muted",
+        error ? "border-danger" : "border-control",
         className,
       )}
       aria-invalid={error ? true : undefined}
@@ -23,7 +23,7 @@ export function Input({
   if (!label && !hint && !error) return field;
   return (
     <label className="flex flex-col gap-space-xs">
-      {label && <span className="text-sm font-medium text-text">{label}</span>}
+      {label && <span className="text-sm font-semibold text-muted">{label}</span>}
       {field}
       {hint && <span className="text-sm text-muted">{hint}</span>}
       {error && <span className="text-sm text-danger">{error}</span>}

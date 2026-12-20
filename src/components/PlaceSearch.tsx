@@ -61,7 +61,7 @@ export function PlaceSearch({
 
   return (
     <div className="flex flex-col gap-space-xs">
-      <span className="text-sm font-medium">{label}</span>
+      <span className="text-sm font-semibold text-muted">{label}</span>
       {value && (
         <Card className="p-space-sm text-sm">
           <span className="text-success">✓</span> {value.label}{" "}
@@ -78,10 +78,10 @@ export function PlaceSearch({
       {searching && <p className="text-sm text-muted">Searching…</p>}
       {error && <p className="text-sm text-danger">{error}</p>}
       {results.length > 0 && (
-        <ul className="divide-y divide-border rounded-md border border-border bg-surface">
+        <ul className="divide-y divide-border rounded-lg border border-control bg-raised">
           {results.map((p) => (
             <li key={`${p.label}-${p.lat}-${p.lng}`}>
-              <button type="button" className="w-full p-space-sm text-left" onClick={() => pick(p)}>
+              <button type="button" className="min-h-11 w-full p-space-sm text-left" onClick={() => pick(p)}>
                 {p.label}
               </button>
             </li>

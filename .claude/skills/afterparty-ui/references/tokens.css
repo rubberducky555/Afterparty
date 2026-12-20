@@ -53,7 +53,7 @@
 
   /* aliases for names main already uses */
   --gold: var(--warning);
-  --on-gold: #0b1026;
+  --on-gold: var(--on-primary);
   --violet: var(--member-4);
   --success-text: var(--success);
   --danger-text: var(--danger);
@@ -112,9 +112,9 @@
   --penguin-belly: #ffffff;
   --penguin-line: #0f1b2d;
 
-  --member-1: #c2543f;
-  --member-2: #16806f;
-  --member-3: #9a6100;
+  --member-1: #ab4632;
+  --member-2: #117264;
+  --member-3: #905a00;
   --member-4: #6b4fc0;
   --member-5: #2467a8;
 }

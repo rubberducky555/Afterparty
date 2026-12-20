@@ -14,6 +14,7 @@
 - Test on the deployed site in an incognito window. `dev` and `main` have separate databases and users.
 
 ## UI
+- For any UI work, read docs/DESIGN.md first and use the afterparty-ui skill.
 - Use the **design tokens** (`src/app/globals.css`) and the shared components in **`src/components/ui/`** (Button, Card, Input, Switch, StatusChip) only.
 - No hard-coded colours: no `gray-*`, `black`, `white`, `red-*`, hex values, etc. Use token classes: `bg-background`, `bg-surface`, `text-text`, `text-muted`, `bg-primary` / `text-on-primary`, `text-success`, `text-warning`, `text-danger`, `border-border`, radius `rounded-sm|md|lg`, spacing `p-space-xs|sm|md|lg|xl` (and `gap-space-*`, `mt-space-*` etc.). Never name a token `--spacing-sm|md|…`: it collides with container widths (`max-w-md` must stay 28rem).
 - Need something new? Add a token or a `ui/` component first, then use it.
