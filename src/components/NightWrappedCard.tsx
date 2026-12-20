@@ -5,8 +5,8 @@ import { api } from "@/lib/api";
 import { backend, myUserId } from "@/lib/backend";
 import { formatIst, formatTimeIst } from "@/lib/time";
 import type { NightWrappedData } from "@/lib/wrapped";
-import { Snowfall } from "./FestiveEffects";
-import { Button, Card, Input, Switch } from "./ui";
+import { Moon, Snowfall } from "./FestiveEffects";
+import { Button, Card, cn, Input, memberColour, Switch } from "./ui";
 
 type WrappedApiResponse = {
   ready: boolean;
@@ -26,7 +26,7 @@ function readToken(varName: string, fallback: string): string {
   return val || fallback;
 }
 
-/** Render a crisp 1080x1350 PNG recap card using the theme's CSS custom properties. */
+/** Render a crisp 1080x1350 PNG recap card using the theme's CSS custom properties and fonts. */
 function downloadWrappedImage(data: NightWrappedData): void {
   const width = 1080;
   const height = 1350;
@@ -42,57 +42,64 @@ function downloadWrappedImage(data: NightWrappedData): void {
   const text = readToken("--text", "#eef2f8");
   const muted = readToken("--muted", "#9eacc4");
   const gold = readToken("--warning", "#f2b84b");
-  const cyan = readToken("--info", "#8cc4f0");
-  const emerald = readToken("--success", "#86d39b");
-  const violet = readToken("--aurora-b", "#9b7cf2");
+  const ice = readToken("--info", "#8cc4f0");
+  const green = readToken("--success", "#86d39b");
+  const snow = readToken("--snow", "#c9d8ee");
+  const sans = readToken("--font-sans", "system-ui, sans-serif");
+  const display = readToken("--font-display", "system-ui, sans-serif");
+  const dark = document.documentElement.dataset.theme !== "light";
 
-  // Midnight aurora backdrop
-  const baseGrad = ctx.createLinearGradient(0, 0, width, height);
-  baseGrad.addColorStop(0, bg);
-  baseGrad.addColorStop(1, surface);
-  ctx.fillStyle = baseGrad;
-  ctx.fillRect(0, 0, width, height);
-
-  const glow1 = ctx.createRadialGradient(180, 180, 20, 180, 180, 520);
-  glow1.addColorStop(0, `${violet}44`);
-  glow1.addColorStop(1, "transparent");
-  ctx.fillStyle = glow1;
-  ctx.fillRect(0, 0, width, height);
-
-  const glow2 = ctx.createRadialGradient(width - 160, 260, 20, width - 160, 260, 480);
-  glow2.addColorStop(0, `${cyan}33`);
-  glow2.addColorStop(1, "transparent");
-  ctx.fillStyle = glow2;
+  // A still winter night: a plain sky, a little snow, and the moon in the dark theme
+  ctx.fillStyle = bg;
   ctx.fillRect(0, 0, width, height);
 
   // Inner card border
-  ctx.strokeStyle = gold;
+  ctx.strokeStyle = border;
   ctx.lineWidth = 4;
   ctx.beginPath();
   ctx.roundRect(64, 64, width - 128, height - 128, 36);
   ctx.stroke();
 
-  ctx.fillStyle = `${surface}cc`;
+  ctx.fillStyle = surface;
   ctx.beginPath();
   ctx.roundRect(66, 66, width - 132, height - 132, 34);
   ctx.fill();
+
+  ctx.fillStyle = snow;
+  for (let i = 0; i < 40; i++) {
+    ctx.globalAlpha = [0.15, 0.25, 0.35][i % 3]; // faint, as the text is drawn over it
+    ctx.beginPath();
+    ctx.arc(66 + ((i * 397) % (width - 132)), 66 + ((i * 229) % (height - 132)), 2 + (i % 4), 0, 2 * Math.PI);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  if (dark) {
+    ctx.fillStyle = readToken("--moon", "#f3e9cf");
+    ctx.beginPath();
+    ctx.arc(width - 152, 160, 40, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.fillStyle = surface;
+    ctx.beginPath();
+    ctx.arc(width - 134, 145, 35, 0, 2 * Math.PI);
+    ctx.fill();
+  }
 
   const pad = 112;
   let y = 152;
 
   ctx.fillStyle = gold;
-  ctx.font = "600 28px system-ui, sans-serif";
+  ctx.font = `600 28px ${sans}`;
   ctx.fillText("AFTERPARTY · NIGHT WRAPPED", pad, y);
   y += 72;
 
   ctx.fillStyle = text;
-  ctx.font = "700 56px system-ui, sans-serif";
+  ctx.font = `700 56px ${display}`;
   ctx.fillText(data.groupName.slice(0, 28), pad, y);
   y += 48;
 
   if (data.venueLabel || data.nightDate) {
     ctx.fillStyle = muted;
-    ctx.font = "500 28px system-ui, sans-serif";
+    ctx.font = `500 28px ${sans}`;
     const meta = [data.venueLabel, data.nightDate].filter(Boolean).join(" · ");
     ctx.fillText(meta.slice(0, 48), pad, y);
     y += 56;
@@ -102,10 +109,10 @@ function downloadWrappedImage(data: NightWrappedData): void {
 
   // Stat boxes
   const stats = [
-    { label: "HOME SAFE", value: `${data.reachedCount}/${data.memberCount}`, color: emerald },
-    { label: "CHECK-INS", value: `${data.totalCheckIns}`, color: cyan },
-    { label: "RIDES SHARED", value: `${data.ridesShared}`, color: gold },
-    { label: "EST. SAVED", value: `₹${Math.round(data.fareSaved)}`, color: gold },
+    { label: "HOME SAFE", value: `${data.reachedCount}/${data.memberCount}`, color: green },
+    { label: "CHECK-INS", value: `${data.totalCheckIns}`, color: text },
+    { label: "RIDES SHARED", value: `${data.ridesShared}`, color: text },
+    { label: "EST. SAVED", value: `₹${Math.round(data.fareSaved)}`, color: text },
   ];
   const boxW = (width - pad * 2 - 24) / 2;
   const boxH = 126;
@@ -123,56 +130,56 @@ function downloadWrappedImage(data: NightWrappedData): void {
     ctx.stroke();
 
     ctx.fillStyle = s.color;
-    ctx.font = "700 46px system-ui, sans-serif";
+    ctx.font = `600 46px ${display}`;
     ctx.fillText(s.value, bx + 28, by + 64);
 
     ctx.fillStyle = muted;
-    ctx.font = "600 20px system-ui, sans-serif";
+    ctx.font = `600 20px ${sans}`;
     ctx.fillText(s.label, bx + 28, by + 100);
   });
   y += boxH * 2 + 76;
 
   // Arrivals (first names of opted-in members only)
-  ctx.fillStyle = emerald;
-  ctx.font = "700 28px system-ui, sans-serif";
+  ctx.fillStyle = green;
+  ctx.font = `700 28px ${sans}`;
   ctx.fillText("Home safe", pad, y);
   y += 42;
 
   ctx.fillStyle = text;
-  ctx.font = "500 28px system-ui, sans-serif";
+  ctx.font = `500 28px ${sans}`;
   for (const a of data.arrivals.slice(0, 6)) {
     ctx.fillText(`${a.firstName} · ${formatTimeIst(a.reachedAt)} IST`, pad, y);
     y += 38;
   }
   if (data.unnamedArrivalsCount > 0) {
     ctx.fillStyle = muted;
-    ctx.font = "500 24px system-ui, sans-serif";
+    ctx.font = `500 24px ${sans}`;
     ctx.fillText(`+ ${data.unnamedArrivalsCount} opted-out member${data.unnamedArrivalsCount === 1 ? "" : "s"}`, pad, y);
     y += 38;
   }
   y += 26;
 
   // Buddy pairs (only when both opted in)
-  ctx.fillStyle = cyan;
-  ctx.font = "700 28px system-ui, sans-serif";
+  ctx.fillStyle = ice;
+  ctx.font = `700 28px ${sans}`;
   ctx.fillText("Buddy pairs", pad, y);
   y += 42;
 
   ctx.fillStyle = text;
-  ctx.font = "500 26px system-ui, sans-serif";
+  ctx.font = `500 26px ${sans}`;
   for (const [a, b] of data.buddyPairs.slice(0, 4)) {
     ctx.fillText(`${a} & ${b}`, pad, y);
     y += 36;
   }
   if (data.unnamedPairCount > 0) {
     ctx.fillStyle = muted;
-    ctx.font = "500 24px system-ui, sans-serif";
+    ctx.font = `500 24px ${sans}`;
     ctx.fillText(`+ ${data.unnamedPairCount} private pair${data.unnamedPairCount === 1 ? "" : "s"}`, pad, y);
   }
 
   // Footer
   ctx.fillStyle = muted;
-  ctx.font = "500 22px system-ui, sans-serif";
+  ctx.font = `500 22px ${sans}`;
   ctx.fillText("First names of opted-in members only · No phones, locations, or alerts", pad, height - 108);
 
   const link = document.createElement("a");
@@ -182,64 +189,71 @@ function downloadWrappedImage(data: NightWrappedData): void {
   link.click();
 }
 
-/** Shared festive display card for both the Live tab summary and public /w/[token] page. */
+function StatTile({ value, label, className }: { value: string | number; label: string; className?: string }) {
+  return (
+    <div className="rounded-lg border bg-raised p-space-sm text-center">
+      <span className={cn("block font-display text-xl font-semibold tabular-nums", className)}>{value}</span>
+      <span className="block text-xs text-muted">{label}</span>
+    </div>
+  );
+}
+
+/**
+ * Shared recap for both the Live tab summary and the public /w/[token] page. `seatByName` (first name →
+ * seat) adds scarf-colour dots to the buddy pairs; the public page doesn't have it.
+ */
 export function WrappedRecapContent({
   data,
   showImageButton = true,
+  seatByName,
 }: {
   data: NightWrappedData;
   showImageButton?: boolean;
+  seatByName?: ReadonlyMap<string, number>;
 }) {
+  const buddy = (name: string) => {
+    const seat = seatByName?.get(name);
+    return (
+      <span className="inline-flex min-w-0 items-center gap-1.5">
+        {seat !== undefined && (
+          <span
+            aria-hidden="true"
+            className="h-2.5 w-2.5 shrink-0 rounded-full"
+            style={{ background: memberColour(seat) }}
+          />
+        )}
+        <span className="min-w-0 break-words">{name}</span>
+      </span>
+    );
+  };
+
   return (
     <div className="relative z-10 flex flex-col gap-space-md">
-      <div className="flex flex-wrap items-start justify-between gap-space-sm">
-        <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gold">Night Wrapped</p>
-          <h3 className="font-display text-2xl font-bold text-text">{data.groupName}</h3>
-          {(data.venueLabel || data.nightDate) && (
-            <p className="text-sm text-muted">
-              {[data.venueLabel, data.nightDate].filter(Boolean).join(" · ")}
-            </p>
-          )}
-        </div>
-        {showImageButton && (
-          <Button variant="secondary" className="shrink-0 text-xs" onClick={() => downloadWrappedImage(data)}>
-            Save as image
-          </Button>
+      <div className="min-w-0 pr-space-xl">
+        <p className="text-xs font-semibold text-muted">Night Wrapped</p>
+        <h3 className="text-2xl font-bold break-words">{data.groupName}</h3>
+        {(data.venueLabel || data.nightDate) && (
+          <p className="text-sm text-muted">{[data.venueLabel, data.nightDate].filter(Boolean).join(" · ")}</p>
         )}
       </div>
 
       <div className="grid grid-cols-2 gap-space-sm sm:grid-cols-4">
-        <div className="rounded-xl border border-success-fill/50 bg-background/60 p-space-sm text-center">
-          <span className="block font-display text-xl font-bold text-success tabular-nums">
-            {data.reachedCount}/{data.memberCount}
-          </span>
-          <span className="block text-xs text-muted">Home safe</span>
-        </div>
-        <div className="rounded-xl border border-info/50 bg-background/60 p-space-sm text-center">
-          <span className="block font-display text-xl font-bold text-info tabular-nums">{data.totalCheckIns}</span>
-          <span className="block text-xs text-muted">Check-ins</span>
-        </div>
-        <div className="rounded-xl border border-gold/50 bg-background/60 p-space-sm text-center">
-          <span className="block font-display text-xl font-bold text-gold tabular-nums">{data.ridesShared}</span>
-          <span className="block text-xs text-muted">Rides shared</span>
-        </div>
-        <div className="rounded-xl border border-gold/50 bg-background/60 p-space-sm text-center">
-          <span className="block font-display text-xl font-bold text-gold tabular-nums">₹{Math.round(data.fareSaved)}</span>
-          <span className="block text-xs text-muted">Est. saved</span>
-        </div>
+        <StatTile value={`${data.reachedCount}/${data.memberCount}`} label="Home safe" className="text-success" />
+        <StatTile value={data.totalCheckIns} label="Check-ins" />
+        <StatTile value={data.ridesShared} label="Rides shared" />
+        <StatTile value={`₹${Math.round(data.fareSaved)}`} label="Est. saved" />
       </div>
 
-      <div className="grid gap-space-sm sm:grid-cols-2">
-        <div className="rounded-xl border border-border bg-background/50 p-space-sm">
-          <h4 className="mb-space-xs text-sm font-semibold text-success">When everyone got home</h4>
+      <div className="grid gap-space-md sm:grid-cols-2">
+        <div>
+          <h4 className="mb-space-xs text-sm font-semibold">When everyone got home</h4>
           {data.arrivals.length === 0 && data.unnamedArrivalsCount === 0 ? (
             <p className="text-sm text-muted">No arrivals recorded yet.</p>
           ) : (
             <ul className="flex flex-col gap-0.5 text-sm">
               {data.arrivals.map((a, idx) => (
                 <li key={`${a.firstName}-${a.reachedAt}-${idx}`} className="flex justify-between gap-space-sm">
-                  <span className="truncate text-text">{a.firstName}</span>
+                  <span className="truncate">{a.firstName}</span>
                   <span className="shrink-0 text-muted tabular-nums">{formatTimeIst(a.reachedAt)} IST</span>
                 </li>
               ))}
@@ -252,15 +266,15 @@ export function WrappedRecapContent({
           )}
         </div>
 
-        <div className="rounded-xl border border-border bg-background/50 p-space-sm">
-          <h4 className="mb-space-xs text-sm font-semibold text-info">Buddy pairs</h4>
+        <div>
+          <h4 className="mb-space-xs text-sm font-semibold">Buddy pairs</h4>
           {data.buddyPairs.length === 0 && data.unnamedPairCount === 0 ? (
             <p className="text-sm text-muted">No buddy pairs recorded.</p>
           ) : (
             <ul className="flex flex-col gap-0.5 text-sm">
               {data.buddyPairs.map(([a, b], idx) => (
-                <li key={`${a}-${b}-${idx}`} className="text-text">
-                  {a} &amp; {b}
+                <li key={`${a}-${b}-${idx}`} className="flex flex-wrap items-center gap-x-1.5">
+                  {buddy(a)} &amp; {buddy(b)}
                 </li>
               ))}
               {data.unnamedPairCount > 0 && (
@@ -277,12 +291,26 @@ export function WrappedRecapContent({
         First names of opted-in members only ({data.optedInCount} of {data.memberCount}). No phone numbers, emergency
         contacts, location trails, late counts, or SOS info.
       </p>
+
+      {showImageButton && (
+        <Button variant="secondary" block onClick={() => downloadWrappedImage(data)}>
+          Save as image
+        </Button>
+      )}
     </div>
   );
 }
 
 /** Mounted on the Live tab morning summary once everyone is home or the night has ended. */
-export function NightWrappedCard({ groupId, refreshKey = 0 }: { groupId: string; refreshKey?: number }) {
+export function NightWrappedCard({
+  groupId,
+  refreshKey = 0,
+  seatByName,
+}: {
+  groupId: string;
+  refreshKey?: number;
+  seatByName?: ReadonlyMap<string, number>;
+}) {
   const [reloadTick, setReloadTick] = useState(0);
   const [payload, setPayload] = useState<WrappedApiResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -347,8 +375,9 @@ export function NightWrappedCard({ groupId, refreshKey = 0 }: { groupId: string;
   }
 
   return (
-    <Card className="relative flex flex-col gap-space-md overflow-hidden border-gold/70">
+    <Card className="relative flex flex-col gap-space-md overflow-hidden">
       <Snowfall count={10} />
+      <Moon className="absolute top-space-md right-space-md" />
       {error && (
         <p role="alert" className="relative z-10 text-sm text-danger">
           {error}
@@ -357,7 +386,7 @@ export function NightWrappedCard({ groupId, refreshKey = 0 }: { groupId: string;
       {!payload && !error && <p className="relative z-10 text-sm text-muted">Building your Night Wrapped…</p>}
       {payload && (
         <>
-          <WrappedRecapContent data={payload.wrapped} />
+          <WrappedRecapContent data={payload.wrapped} seatByName={seatByName} />
 
           <div className="relative z-10 flex flex-col gap-space-sm border-t border-border pt-space-sm">
             <Switch

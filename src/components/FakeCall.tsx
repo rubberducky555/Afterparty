@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { formatDuration } from "@/lib/time";
-import { Button, Card, Input } from "./ui";
+import { ActionTile, Button, Card, cn, HouseIcon, Input, memberInitial, PhoneIcon } from "./ui";
 
 type Phase = "idle" | "countdown" | "ringing" | "in_call";
 
@@ -13,11 +13,31 @@ const DEFAULT_DELAY_SEC = (() => {
   return Number.isInteger(n) && n >= 0 && n <= 120 ? n : 10;
 })();
 
+/** A round button on the call screen. */
+function CallButton({ kind, label, onClick }: { kind: "accept" | "end"; label: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="flex flex-col items-center gap-space-sm text-sm">
+      <span
+        className={cn(
+          "flex h-[72px] w-[72px] items-center justify-center rounded-full text-on-call",
+          kind === "accept" ? "bg-call-accept" : "bg-call-end",
+        )}
+      >
+        <PhoneIcon className={cn("h-[30px] w-[30px]", kind === "end" && "rotate-[135deg]")} />
+      </span>
+      {label}
+    </button>
+  );
+}
+
 /**
+ * The "Getting home" card: the fake call, next to `cabTile`. The call screen is a calm zone, and nothing
+ * on it may show that the call is simulated.
+ *
  * Local-only simulated incoming call (SPEC §5, §8.8). No API calls, no real phone calls.
  * Uses the Web Audio API to play an offline ringtone and stops cleanly on Accept, Decline, or unmount.
  */
-export function FakeCall() {
+export function FakeCall({ cabTile }: { cabTile?: ReactNode }) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [callerName, setCallerName] = useState(DEFAULT_CALLER);
   const [secondsLeft, setSecondsLeft] = useState(DEFAULT_DELAY_SEC);
@@ -141,22 +161,19 @@ export function FakeCall() {
   return (
     <>
       <Card className="flex flex-col gap-space-sm">
-        <div className="flex flex-col gap-space-xs">
-          <h2 className="font-semibold">Fake call</h2>
-          <p className="text-xs text-muted">
-            Simulated local incoming call (no real call is placed). Helpful to step out of an uncomfortable situation.
-          </p>
+        <h2 className="flex items-center gap-space-sm font-semibold">
+          <HouseIcon className="h-5 w-5 text-info" />
+          Getting home
+        </h2>
+
+        <div className={cn("grid gap-space-sm", cabTile ? "grid-cols-2" : "grid-cols-1")}>
+          {cabTile}
+          <ActionTile icon={<PhoneIcon />} onClick={scheduleCall} disabled={phase !== "idle"}>
+            Fake call ({DEFAULT_DELAY_SEC} s)
+          </ActionTile>
         </div>
 
-        <Input
-          label="Caller name"
-          value={callerName}
-          onChange={(e) => setCallerName(e.target.value)}
-          maxLength={32}
-          disabled={phase !== "idle"}
-        />
-
-        {phase === "countdown" ? (
+        {phase === "countdown" && (
           <div className="flex flex-col gap-space-xs">
             <p role="status" className="text-sm text-info tabular-nums">
               Incoming fake call from {displayCaller} in {secondsLeft} s…
@@ -165,11 +182,16 @@ export function FakeCall() {
               Cancel
             </Button>
           </div>
-        ) : (
-          <Button variant="secondary" block onClick={scheduleCall}>
-            Fake call ({DEFAULT_DELAY_SEC} s)
-          </Button>
         )}
+
+        <Input
+          label="Caller name"
+          hint="A fake call rings on this phone only, so you can step away. No real call is made."
+          value={callerName}
+          onChange={(e) => setCallerName(e.target.value)}
+          maxLength={32}
+          disabled={phase !== "idle"}
+        />
       </Card>
 
       {/* On <body>, so the call still shows while the Live tab is hidden behind another tab */}
@@ -179,32 +201,30 @@ export function FakeCall() {
             role="dialog"
             aria-modal="true"
             aria-label={phase === "ringing" ? `Incoming call from ${displayCaller}` : `In call with ${displayCaller}`}
-            className="fixed inset-0 z-50 flex flex-col items-center justify-between bg-background p-space-xl text-text"
+            className="fixed inset-0 z-50 flex flex-col items-center overflow-y-auto bg-background px-space-lg pt-[max(15vh,env(safe-area-inset-top))] pb-[calc(env(safe-area-inset-bottom)+4rem)] text-center text-text"
           >
-            <div className="flex flex-col items-center gap-space-sm pt-space-xl text-center">
-              <p className="text-xs uppercase tracking-wide text-muted">Simulated local call</p>
-              <h2 className="text-3xl font-semibold">{displayCaller}</h2>
-              <p className="text-base text-muted tabular-nums">
-                {phase === "ringing" ? "Incoming call…" : formatDuration(callSeconds * 1000)}
-              </p>
-            </div>
+            <p className={cn("tabular-nums", phase === "ringing" ? "text-muted" : "text-success")}>
+              {phase === "ringing" ? "Incoming call…" : formatDuration(callSeconds * 1000)}
+            </p>
+            <h2 className="mt-space-sm max-w-full font-sans text-4xl font-medium break-words">{displayCaller}</h2>
+            <p className="mt-space-xs text-muted">mobile</p>
+            <span
+              aria-hidden="true"
+              className="mt-space-xl flex h-[120px] w-[120px] shrink-0 items-center justify-center rounded-full bg-raised text-5xl font-semibold text-muted"
+            >
+              {memberInitial(displayCaller)}
+            </span>
 
-            {phase === "ringing" ? (
-              <div className="grid w-full max-w-xs grid-cols-2 gap-space-md pb-space-xl">
-                <Button variant="danger" block onClick={cancel}>
-                  Decline
-                </Button>
-                <Button variant="primary" block onClick={accept}>
-                  Accept
-                </Button>
-              </div>
-            ) : (
-              <div className="w-full max-w-xs pb-space-xl">
-                <Button variant="danger" block onClick={cancel}>
-                  End call
-                </Button>
-              </div>
-            )}
+            <div className="mt-auto flex w-full max-w-sm justify-around pt-space-xl">
+              {phase === "ringing" ? (
+                <>
+                  <CallButton kind="end" label="Decline" onClick={cancel} />
+                  <CallButton kind="accept" label="Accept" onClick={accept} />
+                </>
+              ) : (
+                <CallButton kind="end" label="End call" onClick={cancel} />
+              )}
+            </div>
           </div>,
           document.body,
         )}

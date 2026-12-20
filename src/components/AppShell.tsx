@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { backend, getMyProfile } from "@/lib/backend";
+import { currentLiveGroups } from "@/lib/sos";
 import { NightSky } from "./FestiveEffects";
 import { ShellContext } from "./shell";
 import { SosButton } from "./SosButton";
@@ -35,12 +36,14 @@ function SignedInShell({ pathname, children }: { pathname: string; children: Rea
       if (!user) return;
       const { data, error } = await backend()
         .from("groups")
-        .select("id")
+        .select("id, night_start")
         .eq("status", "live")
         .order("night_start", { ascending: false, nullsFirst: false });
       if (error || request !== latest.current) return;
       setSos({
-        liveGroupIds: ((data ?? []) as { id: string }[]).map((g) => g.id),
+        liveGroupIds: currentLiveGroups((data ?? []) as { id: string; night_start: string | null }[], Date.now()).map(
+          (g) => g.id,
+        ),
         silentSosEnabled: Boolean(profile?.silentSosEnabled),
         consentLocation: Boolean(profile?.consentLocation),
       });
@@ -72,7 +75,7 @@ function SignedInShell({ pathname, children }: { pathname: string; children: Rea
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  // Only a live group is ever alerted: this page's group if it's live, else my latest live one.
+  // Only a current live group is ever alerted: this page's group if it's one, else my latest one.
   const pageGroupId = /^\/g\/([^/]+)/.exec(pathname)?.[1];
   const sosGroupId = sos.liveGroupIds.find((id) => id === pageGroupId) ?? sos.liveGroupIds[0] ?? null;
 

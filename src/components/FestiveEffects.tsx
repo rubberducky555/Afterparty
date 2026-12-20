@@ -48,7 +48,7 @@ export function Moon({ className }: { className?: string }) {
   );
 }
 
-/** Two still bands of light behind the header, dark theme only. Only for Live and Everyone home. */
+/** Two still bands of light filling their nearest positioned parent (the group header), dark theme only. Only for Live and Everyone home. */
 export function Aurora({ className }: { className?: string }) {
   const gradient = useId();
   const fill = `url(#${gradient})`;
@@ -57,7 +57,7 @@ export function Aurora({ className }: { className?: string }) {
       aria-hidden="true"
       viewBox="0 0 390 190"
       preserveAspectRatio="none"
-      className={cn("dark-only pointer-events-none absolute inset-x-0 top-0 -z-10 h-[190px] w-full", className)}
+      className={cn("dark-only pointer-events-none absolute inset-x-0 top-0 -z-10 h-full w-full", className)}
     >
       <defs>
         <linearGradient id={gradient}>
@@ -223,7 +223,7 @@ export function Huddle({ members, justHomeId }: { members: readonly MemberMark[]
           </li>
         ))}
       </ul>
-      <p className="ml-auto max-w-32 text-right text-xs text-muted">The huddle grows as friends get home</p>
+      <p className="min-w-32 flex-1 text-right text-xs text-muted">The huddle grows as friends get home</p>
     </div>
   );
 }
@@ -265,7 +265,7 @@ export function SnowBurst({ active }: { active: boolean }) {
 const GLOBE_PENGUIN_SIZES = [30, 38, 46, 38, 30];
 const GLOBE_SETTLE_MS = 5000;
 
-/** The Everyone home snow globe. Tapping rocks it and stirs up the snow for a few seconds. */
+/** The Everyone home snow globe. Tapping rocks it and stirs up the snow for a few seconds. Say "Tap the globe to shake it" near it. */
 export function SnowGlobe({ members }: { members: readonly Pick<MemberMark, "id" | "seat">[] }) {
   const [shakes, setShakes] = useState(0);
   const [snowing, setSnowing] = useState(false);
@@ -284,7 +284,7 @@ export function SnowGlobe({ members }: { members: readonly Pick<MemberMark, "id"
         setShakes((n) => n + 1);
         setSnowing(true);
       }}
-      className="flex flex-col items-center gap-space-sm rounded-card"
+      className="flex flex-col items-center rounded-card"
     >
       {/* A new key restarts the rocking on every tap */}
       <span key={shakes} className={cn("flex flex-col items-center", shakes > 0 && "globe-rock")}>
@@ -306,7 +306,6 @@ export function SnowGlobe({ members }: { members: readonly Pick<MemberMark, "id"
         </span>
         <span className="relative -mt-2 block h-[26px] w-[156px] rounded-t-[6px] rounded-b-[14px] border bg-raised" />
       </span>
-      <span className="text-xs text-muted">Tap the globe to shake it</span>
     </button>
   );
 }

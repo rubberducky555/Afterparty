@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { backend, myUserId, type GroupRow, type MemberRow } from "@/lib/backend";
 import { formatIst, formatTimeIst } from "@/lib/time";
-import { MidnightCountdown } from "./FestiveEffects";
+import { Aurora, MidnightCountdown } from "./FestiveEffects";
 import LiveTab from "./LiveTab";
 import PlanTab from "./PlanTab";
 import RidesTab from "./RidesTab";
@@ -72,7 +72,10 @@ export default function GroupTabs({ groupId, initialTab }: { groupId: string; in
 
   return (
     <main className="page-enter relative mx-auto min-h-dvh w-full max-w-md overflow-x-clip pb-space-lg md:max-w-[1400px] md:px-space-lg">
-      {meta && <GroupHeader meta={meta} me={me} />}
+      <div className="relative">
+        {tab === "Live" && <Aurora />}
+        {meta && <GroupHeader meta={meta} me={me} />}
+      </div>
 
       <div className="sticky top-header z-20 mt-space-sm bg-header px-space-md backdrop-blur-[14px] md:static md:mx-auto md:max-w-xl md:bg-transparent md:px-0 md:backdrop-blur-none">
         <Tabs label="Group sections" items={TAB_ITEMS} value={tab} onChange={setTab} />

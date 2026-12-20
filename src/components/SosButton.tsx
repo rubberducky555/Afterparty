@@ -68,6 +68,29 @@ function HoldRing({ progress, className }: { progress: number; className: string
   );
 }
 
+/** The same hold on the big button: a ring filling around its edge. */
+function HoldOutline({ progress }: { progress: number }) {
+  return (
+    <svg
+      aria-hidden="true"
+      className="pointer-events-none absolute -inset-1.5 h-[calc(100%+12px)] w-[calc(100%+12px)] text-danger"
+    >
+      <rect
+        x="1.5"
+        y="1.5"
+        rx="16"
+        pathLength={1}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="3"
+        strokeDasharray="1"
+        strokeDashoffset={1 - progress}
+        style={{ width: "calc(100% - 3px)", height: "calc(100% - 3px)" }}
+      />
+    </svg>
+  );
+}
+
 /**
  * SOS button:
  * - Tap: creates a share token, alerts buddy + emergency contact via SMS/voice, logs to feed, then dials 112.
@@ -353,9 +376,8 @@ export function SosButton({
         className="relative min-h-14 select-none touch-manipulation text-base tracking-wide"
         {...handlers}
       >
-        {holdProgress > 0 && (
-          <HoldRing progress={holdProgress} className="absolute right-3 top-1/2 h-7 w-7 -translate-y-1/2" />
-        )}
+        {holdProgress > 0 && <HoldOutline progress={holdProgress} />}
+        <PhoneIcon />
         <span>{busy ? "Sending SOS…" : `SOS: alert & call ${EMERGENCY_NUMBER}`}</span>
       </Button>
       {feedback}

@@ -33,6 +33,11 @@
   --sos: #cf3f32;
   --on-sos: #ffffff;
 
+  /* call screen buttons, the same in both themes */
+  --call-accept: #25845a;
+  --call-end: #d93a3f;
+  --on-call: #ffffff;
+
   /* winter */
   --snow: #c9d8ee;
   --moon: #f3e9cf;
@@ -144,6 +149,9 @@
   --color-danger-fill: var(--danger);
   --color-sos: var(--sos);
   --color-on-sos: var(--on-sos);
+  --color-call-accept: var(--call-accept);
+  --color-call-end: var(--call-end);
+  --color-on-call: var(--on-call);
   --color-gold: var(--gold);
   --color-on-gold: var(--on-gold);
   --color-violet: var(--violet);

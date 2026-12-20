@@ -13,14 +13,18 @@ export function PenguinMark({
   pose = "none",
   scarf = "var(--scarf)",
   label,
+  still = false,
   className,
 }: {
   pose?: Pose;
   scarf?: string;
   label?: string;
+  /** No blinking, for calm cards. */
+  still?: boolean;
   className?: string;
 }) {
   const scarfFill = { fill: scarf };
+  const eye = still ? undefined : "penguin-eye";
   return (
     <svg
       viewBox={pose === "none" ? "0 0 32 32" : "-3 -3 40 36"}
@@ -37,8 +41,8 @@ export function PenguinMark({
       <ellipse cx="16" cy="17.5" rx="10" ry="12.5" style={body} strokeWidth="0.8" />
       <ellipse cx="16" cy="21" rx="6.2" ry="8.4" style={belly} />
       <path d="M9.6 12.4 Q16 5.6 22.4 12.4 Q21.6 16.6 16 16.4 Q10.4 16.6 9.6 12.4 Z" style={belly} />
-      <circle className="penguin-eye" cx="13.4" cy="12.2" r="1.25" style={{ fill: "var(--penguin-body)" }} />
-      <circle className="penguin-eye" cx="18.6" cy="12.2" r="1.25" style={{ fill: "var(--penguin-body)" }} />
+      <circle className={eye} cx="13.4" cy="12.2" r="1.25" style={{ fill: "var(--penguin-body)" }} />
+      <circle className={eye} cx="18.6" cy="12.2" r="1.25" style={{ fill: "var(--penguin-body)" }} />
       <path d="M14.5 14 L17.5 14 L16 15.9 Z" style={{ fill: "var(--beak)" }} />
       <rect x="8.6" y="17.4" width="14.8" height="2.6" rx="1.3" style={scarfFill} />
       <rect x="18.8" y="18.6" width="2.6" height="5.4" rx="1.2" style={scarfFill} />

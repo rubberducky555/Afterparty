@@ -1,3 +1,4 @@
+export { ActionTile } from "./ActionTile";
 export { Avatar } from "./Avatar";
 export { Button, buttonClass } from "./Button";
 export { Card } from "./Card";
@@ -10,5 +11,5 @@ export { Switch } from "./Switch";
 export { Tabs } from "./Tabs";
 export { Toast } from "./Toast";
 export { cn } from "./cn";
-export { memberColour, memberInitial, type MemberMark } from "./member";
+export { memberColour, memberInitial, memberSeats, type MemberMark } from "./member";
 export * from "./icons";

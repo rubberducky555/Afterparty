@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { getMyProfile } from "@/lib/backend";
 import { formatLastSeen } from "@/lib/location";
-import { Button, Card, Input } from "./ui";
+import { Button, Card, cn, Input } from "./ui";
 
 type CabResponse = {
   ok: boolean;
@@ -38,20 +38,26 @@ function geoErrorMessage(err: GeolocationPositionError): string {
 }
 
 /**
- * "I'm in a cab" form + opt-in live location sharing for the signed-in member.
+ * "I'm in a cab" form (shown while `cabOpen`) + opt-in live location sharing for the signed-in member.
  * Only posts to /api/groups/[id]/location while sharing is on AND consent_location is enabled.
  */
 export function CabAndLocation({
   groupId,
   isReached,
+  cabOpen,
+  onCabOpenChange,
+  onSharingChange,
   onChanged,
 }: {
   groupId: string;
   isReached: boolean;
+  cabOpen: boolean;
+  onCabOpenChange: (open: boolean) => void;
+  /** Sharing that the member turned on here has started or stopped. Never called for a silent SOS. */
+  onSharingChange?: (sharing: boolean) => void;
   onChanged?: () => void;
 }) {
   const [consentLocation, setConsentLocation] = useState<boolean | null>(null);
-  const [openCab, setOpenCab] = useState(false);
   const [plate, setPlate] = useState("");
   const [driverName, setDriverName] = useState("");
   const [cabBusy, setCabBusy] = useState(false);
@@ -90,6 +96,10 @@ export function CabAndLocation({
       clearInterval(timer);
     };
   }, [sharing]);
+
+  useEffect(() => {
+    onSharingChange?.(sharing);
+  }, [sharing, onSharingChange]);
 
   const stopWatchOnly = useCallback(() => {
     if (watchIdRef.current !== null && typeof navigator !== "undefined" && navigator.geolocation) {
@@ -196,7 +206,7 @@ export function CabAndLocation({
       } else {
         setCabNote("Cab saved in the app.");
       }
-      setOpenCab(false);
+      onCabOpenChange(false);
       onChanged?.();
       if (consentLocation === true && !sharing) {
         startSharing();
@@ -227,21 +237,10 @@ export function CabAndLocation({
   const isActivelySharing = sharing && !isReached;
 
   return (
-    <Card className={isActivelySharing ? "flex flex-col gap-space-sm border-info/80" : "flex flex-col gap-space-sm"}>
-      <div className="flex flex-wrap items-center justify-between gap-space-xs">
-        <h2 className="font-semibold">Cab &amp; live location</h2>
-        {isActivelySharing && (
-          <span role="status" className="text-xs font-medium text-info">
-            ● Sharing live location
-          </span>
-        )}
-      </div>
+    <Card className={cn("flex flex-col gap-space-sm", isActivelySharing && "border-info/80")}>
+      <h2 className="font-semibold">Cab &amp; live location</h2>
 
-      {!openCab ? (
-        <Button variant="secondary" block onClick={() => setOpenCab(true)}>
-          I&apos;m in a cab
-        </Button>
-      ) : (
+      {cabOpen && (
         <form onSubmit={submitCab} className="flex flex-col gap-space-sm">
           <Input
             label="Cab number plate"
@@ -250,6 +249,7 @@ export function CabAndLocation({
             onChange={(e) => setPlate(e.target.value)}
             required
             maxLength={32}
+            autoFocus // opened from the Getting home card, so bring the form into view
           />
           <Input
             label="Driver name (optional)"
@@ -262,7 +262,7 @@ export function CabAndLocation({
             <Button type="submit" block disabled={cabBusy}>
               {cabBusy ? "Sharing…" : "Share cab details"}
             </Button>
-            <Button type="button" variant="secondary" onClick={() => setOpenCab(false)} disabled={cabBusy}>
+            <Button type="button" variant="secondary" onClick={() => onCabOpenChange(false)} disabled={cabBusy}>
               Cancel
             </Button>
           </div>

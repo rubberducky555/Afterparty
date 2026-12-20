@@ -1,16 +1,30 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentType } from "react";
 import { api } from "@/lib/api";
 import type { SafeSpotsResponse } from "@/lib/safeSpots";
 import { formatTimeIst } from "@/lib/time";
-import { Button, Card } from "./ui";
+import { Button, Card, ClockIcon, cn, MetroIcon, PharmacyIcon, PinIcon, ShieldIcon } from "./ui";
 
-const CATEGORY_ICON: Record<string, string> = {
-  metro: "🚇",
-  pharmacy: "💊",
-  police: "🛡️",
+const CATEGORY_ICON: Record<string, ComponentType<{ className?: string }>> = {
+  metro: MetroIcon,
+  pharmacy: PharmacyIcon,
+  police: ShieldIcon,
 };
+
+function OpenChip({ open }: { open: boolean }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full px-space-sm py-[3px] text-xs font-semibold",
+        open ? "bg-success-fill/14 text-success" : "bg-muted/14 text-muted",
+      )}
+    >
+      <ClockIcon className="h-3.5 w-3.5" />
+      {open ? "Open now" : "Closed"}
+    </span>
+  );
+}
 
 /**
  * Displays top 2 nearby metro stations, pharmacies, and police stations from
@@ -62,7 +76,7 @@ export function SafeSpotsCard({ groupId, locationKey }: { groupId: string; locat
       </div>
 
       {error && (
-        <p role="alert" className="rounded-xl border border-danger/50 bg-background/60 p-space-sm text-sm text-danger">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}
@@ -78,42 +92,36 @@ export function SafeSpotsCard({ groupId, locationKey }: { groupId: string; locat
             {data.cached ? " (cached)" : ""}
           </p>
 
-          <div className="flex flex-col gap-space-sm">
-            {data.categories.map((cat) => (
-              <div key={cat.id} className="rounded-xl border border-border bg-background/50 p-space-sm">
-                <h3 className="mb-space-xs flex items-center gap-space-xs text-sm font-semibold text-gold">
-                  <span aria-hidden="true">{CATEGORY_ICON[cat.id] ?? "📍"}</span>
-                  <span>{cat.label}</span>
+          {data.categories.map((cat) => {
+            const CategoryIcon = CATEGORY_ICON[cat.id] ?? PinIcon;
+            return (
+              <div key={cat.id} className="border-t pt-space-sm">
+                <h3 className="flex items-center gap-space-sm text-sm font-semibold">
+                  <CategoryIcon className="h-5 w-5 text-info" />
+                  {cat.label}
                 </h3>
 
                 {cat.places.length === 0 ? (
-                  <p className="text-sm text-muted">
+                  <p className="mt-space-xs text-sm text-muted">
                     None returned{radiusKm ? ` within ${radiusKm} km` : ""}.
                   </p>
                 ) : (
-                  <ul className="divide-y divide-border/70">
+                  <ul>
                     {cat.places.map((spot) => (
-                      <li key={spot.id} className="flex flex-col gap-0.5 py-space-xs first:pt-0 last:pb-0">
+                      <li key={spot.id} className="pt-space-sm text-sm">
                         <div className="flex items-start justify-between gap-space-sm">
-                          <span className="min-w-0 break-words text-sm font-medium text-text">{spot.name}</span>
-                          <span className="shrink-0 text-xs font-medium text-muted tabular-nums">
-                            {spot.distanceLabel}
-                          </span>
+                          <span className="min-w-0 font-medium break-words">{spot.name}</span>
+                          <span className="shrink-0 text-muted tabular-nums">{spot.distanceLabel}</span>
                         </div>
-                        {spot.address && (
-                          <span className="break-words text-xs text-muted">{spot.address}</span>
-                        )}
-                        <div className="mt-0.5 flex flex-wrap items-center justify-between gap-x-space-sm gap-y-0.5 text-xs">
-                          <span className="text-muted">
-                            {spot.hours ?? "hours unknown"}
-                            {spot.openNow === true && <span className="text-success"> · Open now</span>}
-                            {spot.openNow === false && <span className="text-warning"> · Closed</span>}
-                          </span>
+                        {spot.address && <p className="text-xs break-words text-muted">{spot.address}</p>}
+                        <p className="text-xs text-muted">{spot.hours ?? "hours unknown"}</p>
+                        <div className="flex flex-wrap items-center justify-between gap-x-space-sm">
+                          {spot.openNow === null ? <span /> : <OpenChip open={spot.openNow} />}
                           <a
                             href={spot.directionsUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="shrink-0 font-medium text-info underline-offset-2 hover:underline"
+                            className="inline-flex min-h-11 items-center font-medium text-info underline-offset-2 hover:underline"
                           >
                             Walking directions ↗
                           </a>
@@ -123,8 +131,8 @@ export function SafeSpotsCard({ groupId, locationKey }: { groupId: string; locat
                   </ul>
                 )}
               </div>
-            ))}
-          </div>
+            );
+          })}
         </>
       )}
     </Card>

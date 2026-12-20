@@ -104,3 +104,54 @@ export function PeopleIcon({ className }: IconProps) {
     </Icon>
   );
 }
+
+export function MetroIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <rect x="5" y="3" width="14" height="14" rx="3" />
+      <path d="M5 11h14M9 14h.01M15 14h.01M8 17l-2 4M16 17l2 4" />
+    </Icon>
+  );
+}
+
+export function PharmacyIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" />
+    </Icon>
+  );
+}
+
+export function ShieldIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M12 3l8 3v6c0 4.5-3.2 7.6-8 9-4.8-1.4-8-4.5-8-9V6z" />
+    </Icon>
+  );
+}
+
+export function PinIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M12 21c4.5-4.6 7-8 7-11a7 7 0 00-14 0c0 3 2.5 6.4 7 11z" />
+      <circle cx="12" cy="10" r="2.5" />
+    </Icon>
+  );
+}
+
+export function CabIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M4 17v-4l2-5.5h12L20 13v4zM4 13h16M10 7.5v-3h4v3M6 17v2.5M18 17v2.5M7.5 15h.01M16.5 15h.01" />
+    </Icon>
+  );
+}
+
+export function ClockIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </Icon>
+  );
+}

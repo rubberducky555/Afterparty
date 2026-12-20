@@ -4,7 +4,7 @@ import metroData from "../../data/metro_last_trains.json";
 import { evaluateLastMetroWarning } from "@/lib/lastMetro";
 import type { MetroStation } from "@/lib/plan";
 import type { RouteLeg } from "@/lib/types";
-import { Card, cn } from "./ui";
+import { Card, MetroIcon } from "./ui";
 
 const STATIONS = metroData.stations as MetroStation[];
 const VERIFICATION_NOTE = metroData.verificationNote;
@@ -35,26 +35,16 @@ export function LastMetroBanner({
 
   if (!warning) return null;
 
-  const isMissed = warning.kind === "missed";
-
   return (
+    // The tint is a background image, so the card underneath stays solid.
     <Card
       role="status"
-      className={cn(
-        "flex flex-col gap-space-xs",
-        isMissed ? "border-danger/70" : "border-warning/80",
-      )}
+      className="flex flex-col gap-space-xs border-warning/70 bg-linear-to-b from-warning/10 to-warning/10"
     >
-      <div className="flex flex-wrap items-center justify-between gap-space-xs">
-        <h3 className={cn("font-display text-base font-bold", isMissed ? "text-danger" : "text-warning")}>
-          {warning.message}
-        </h3>
-        <span
-          className={cn(
-            "rounded-full border px-space-sm py-0.5 text-xs font-medium",
-            isMissed ? "border-danger/60 text-danger" : "border-warning/70 text-warning",
-          )}
-        >
+      <div className="flex items-start gap-space-sm text-warning">
+        <MetroIcon />
+        <h3 className="min-w-0 flex-1 text-base font-semibold">{warning.message}</h3>
+        <span className="shrink-0 rounded-full border border-warning/70 px-space-sm py-0.5 text-xs font-medium">
           Estimate
         </span>
       </div>
