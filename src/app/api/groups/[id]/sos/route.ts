@@ -1,13 +1,13 @@
 // POST /api/groups/[id]/sos  { lat?, lng? } → { ok, sharePath, shareExpiresAt, sent, failed, sids, dialNumber }
 // Creates a hashed share token, saves last location (only with consent_location), SMSes buddy and
-// emergency contact (only with consent_emergency), logs `sos` + any `sms_failed` events.
+// emergency contact (only with consent_emergency), calls both (silent SOS: buddy only), logs `sos` + any `sms_failed` events.
 import { serverBackend } from "@/lib/backend.server";
 import { errorResponse, HttpError, requireMember, requireUser } from "@/lib/groups.server";
 import { parseCoords } from "@/lib/location";
 import { logEvent } from "@/lib/night.server";
 import { getProfile } from "@/lib/profiles.server";
 import { appUrl, createShare, smsDetail } from "@/lib/shares.server";
-import { placeEmergencyCall, sendSms, type CallResult } from "@/lib/twilio";
+import { callsDetail, placeEmergencyCall, sendSms, type CallResult } from "@/lib/twilio";
 
 type Sms = { to: string | null; who: string; body: string };
 
@@ -94,6 +94,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const failed = results.filter((r) => r.error);
     const attempted = results.filter((r) => !r.skipped).length;
 
+    // Call the buddy too, for silent SOS as well. No statusCallback: its events aren't hidden from the
+    // member, so they would give a silent SOS away on their screen.
+    const buddyCall = messages
+      .filter((sms) => sms.who === "their buddy")
+      .map(({ to }) =>
+        placeEmergencyCall(to, {
+          url: share ? appUrl(`/api/voice/emergency/${share.token}?reason=sos&sms=0`) : null,
+        }),
+      );
+
     // Place the Hindi → English emergency call only for normal (non-silent) SOS when consent is on.
     let callResult: CallResult | null = null;
     if (!silent && profile?.consent_emergency) {
@@ -107,9 +117,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       callResult = await placeEmergencyCall(profile.emergency_phone ?? null, { url: voiceUrl, statusCallback });
     }
 
+    const buddyCallDetail = callsDetail("buddy call", await Promise.all(buddyCall));
+
     const event = { group_id: id, member_id: user.id, ...(silent ? { hide_from_member: true } : {}) };
     await logEvent(db, [
-      { ...event, type: "sos", detail: smsDetail(sentResults.length, attempted, sids) },
+      { ...event, type: "sos", detail: smsDetail(sentResults.length, attempted, sids) + buddyCallDetail },
       ...failed.map((r) => ({ ...event, type: "sms_failed", detail: `to ${r.who}: ${r.error}` })),
       ...(callResult?.ok
         ? [{ ...event, type: "emergency_call", detail: callResult.sid ? `call placed: ${callResult.sid}` : "call placed" }]

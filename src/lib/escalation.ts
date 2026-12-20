@@ -9,7 +9,7 @@ import { logEvent } from "./night.server";
 import { getProfile } from "./profiles.server";
 import { appUrl, createShare, positiveIntEnv, revokeShareByHash, smsDetail } from "./shares.server";
 import { formatTimeIst } from "./time";
-import { placeEmergencyCall, sendSms, type CallResult } from "./twilio";
+import { callsDetail, placeEmergencyCall, sendSms, type CallResult } from "./twilio";
 
 type Db = ReturnType<typeof serverBackend>;
 type Group = Pick<GroupRow, "id" | "name">;
@@ -211,6 +211,18 @@ async function runStep(db: Db, group: Group, m: MemberRow, others: Person[], now
   const failed = results.filter((r) => r.error);
   const attempted = results.filter((r) => !r.skipped).length;
 
+  // Steps 1-3 also call each recipient: Twilio trial accounts block our SMS text, but not calls.
+  let alertCalls: CallResult[] = [];
+  if (action !== "emergency_sms" && process.env.ESCALATION_CALLS?.trim().toLowerCase() !== "false") {
+    const url = appUrl(
+      `/api/voice/alert?step=${action}&groupId=${encodeURIComponent(m.group_id)}&memberId=${encodeURIComponent(m.user_id)}`,
+    );
+    alertCalls = await Promise.all(messages.map(({ to }) => placeEmergencyCall(to, { url })));
+  }
+  const placedCalls = alertCalls.filter((c) => c.ok);
+  const failedCalls = alertCalls.filter((c) => c.error);
+  const callSids = placedCalls.map((c) => c.sid).filter((sid): sid is string => Boolean(sid));
+
   // Place the Hindi → English emergency call after the SMS so the SMS link is already on its way.
   let callResult: CallResult | null = null;
   if (action === "emergency_sms" && profile?.consent_emergency) {
@@ -225,7 +237,11 @@ async function runStep(db: Db, group: Group, m: MemberRow, others: Person[], now
 
   const event = { group_id: m.group_id, member_id: m.user_id };
   await logEvent(db, [
-    { ...event, type: action, detail: detailFor(action, !!buddy, sentResults.length, attempted, sids) },
+    {
+      ...event,
+      type: action,
+      detail: detailFor(action, !!buddy, sentResults.length, attempted, sids) + callsDetail("call", alertCalls),
+    },
     ...failed.map((r) => ({ ...event, type: "sms_failed", detail: `to ${r.who}: ${r.error}` })),
     ...(callResult?.ok
       ? [{ ...event, type: "emergency_call", detail: callResult.sid ? `call placed: ${callResult.sid}` : "call placed" }]
@@ -233,7 +249,13 @@ async function runStep(db: Db, group: Group, m: MemberRow, others: Person[], now
         ? [{ ...event, type: "call_failed", detail: `to their emergency contact: ${callResult.error}` }]
         : []),
   ]);
-  return { ...base, action, sent: sentResults.length, failed: failed.length, sids };
+  return {
+    ...base,
+    action,
+    sent: sentResults.length + placedCalls.length,
+    failed: failed.length + failedCalls.length,
+    sids: [...sids, ...callSids],
+  };
 }
 
 /** What the feed adds in brackets, so it never claims a message that wasn't sent. */

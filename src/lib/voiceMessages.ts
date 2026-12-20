@@ -69,15 +69,70 @@ export function buildEnglishMessage(ctx: EmergencyCallContext): string {
 
 /** Return complete TwiML speaking Hindi first, then Indian English, using <Say> only. */
 export function buildEmergencyCallTwiml(ctx: EmergencyCallContext): string {
-  const hi = escapeXml(buildHindiMessage(ctx));
-  const en = escapeXml(buildEnglishMessage(ctx));
-  const hiVoice = escapeXml(voiceHi());
-  const enVoice = escapeXml(voiceEn());
+  return sayTwiml(buildHindiMessage(ctx), buildEnglishMessage(ctx));
+}
+
+/** Wrap plain (unescaped) Hindi and English text in TwiML. */
+function sayTwiml(hi: string, en: string): string {
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     "<Response>",
-    `  <Say voice="${hiVoice}" language="hi-IN">${hi}</Say>`,
-    `  <Say voice="${enVoice}" language="en-IN">${en}</Say>`,
+    `  <Say voice="${escapeXml(voiceHi())}" language="hi-IN">${escapeXml(hi)}</Say>`,
+    `  <Say voice="${escapeXml(voiceEn())}" language="en-IN">${escapeXml(en)}</Say>`,
     "</Response>",
   ].join("\n");
+}
+
+/** For a call answered after the alert ended. Pass a name only if that member has checked in as home. */
+export function buildAllClearTwiml(name: string | null): string {
+  const who = name?.trim();
+  return who
+    ? sayTwiml(
+        `${who} ne ghar pahunchne ki pushti kar di hai. Aapko kuch karne ki zaroorat nahi hai.`,
+        `${who} has checked in as home. No action is needed.`,
+      )
+    : sayTwiml("Yeh alert ab active nahi hai.", "This alert is no longer active.");
+}
+
+export type AlertCallStep = "nudge" | "buddy_alert" | "group_alert";
+
+/** Escalation steps 1 to 3 as a call. `due` is a spoken time ("1:52 am"); if empty, it's left out. */
+export function buildAlertCallTwiml(step: AlertCallStep, name: string, due: string): string {
+  const at = due.replace(/[\u202f\u00a0]/g, " ").trim();
+  const whoHi = name.trim() || "Aapke dost";
+  const whoEn = name.trim() || "Your friend";
+  const join = (...parts: string[]) => parts.filter(Boolean).join(" ");
+
+  if (step === "nudge") {
+    return sayTwiml(
+      join(
+        "AfterParty se call hai. Kya aap ghar par hain?",
+        at && `Aapko ${at} tak ghar pahunchna tha.`,
+        "Kripya app kholein aur Reached ya Late dabayein.",
+      ),
+      join(
+        "This is AfterParty. Have you reached home?",
+        at && `You were due at ${at}.`,
+        "Please open the app and tap Reached or Late.",
+      ),
+    );
+  }
+  if (step === "buddy_alert") {
+    return sayTwiml(
+      join(
+        `AfterParty se call hai. ${whoHi} ne abhi tak check in nahi kiya hai.`,
+        at && `Unhe ${at} tak ghar pahunchna tha.`,
+        "Kripya unhe abhi call karein.",
+      ),
+      join(
+        `This is AfterParty. ${whoEn} has not checked in.`,
+        at && `They were due home at ${at}.`,
+        "Please call them now.",
+      ),
+    );
+  }
+  return sayTwiml(
+    `AfterParty se call hai. ${whoHi} ne abhi tak ghar pahunchne ki pushti nahi ki hai. Kripya app mein group dekhein.`,
+    `This is AfterParty. ${whoEn} still has not reached home. Please check the group in the app.`,
+  );
 }

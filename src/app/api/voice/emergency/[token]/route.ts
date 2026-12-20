@@ -6,7 +6,7 @@ import { getProfile } from "@/lib/profiles.server";
 import { appUrl, hashShareToken, isValidShareToken } from "@/lib/shares.server";
 import { formatTimeIst } from "@/lib/time";
 import { verifyTwilioSignature } from "@/lib/twilio";
-import { buildEmergencyCallTwiml, escapeXml } from "@/lib/voiceMessages";
+import { buildAllClearTwiml, buildEmergencyCallTwiml, escapeXml } from "@/lib/voiceMessages";
 
 const XML_HEADERS = {
   "Content-Type": "text/xml; charset=utf-8",
@@ -21,11 +21,9 @@ function formToRecord(form: FormData): Record<string, string> {
   return params;
 }
 
-function inactiveTwiml() {
-  return new Response(
-    '<?xml version="1.0" encoding="UTF-8"?><Response><Say language="en-IN">This AfterParty alert is no longer active.</Say></Response>',
-    { status: 410, headers: XML_HEADERS },
-  );
+/** 200, not 410: Twilio plays "application error" instead of our message for any non-2xx. */
+function inactiveTwiml(name: string | null = null) {
+  return new Response(buildAllClearTwiml(name), { status: 200, headers: XML_HEADERS });
 }
 
 export async function POST(req: Request, { params }: { params: Promise<{ token: string }> }) {
@@ -51,8 +49,17 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
       console.error(`voice shares lookup failed: ${shareErr.message}`);
       return new Response("Server error", { status: 500 });
     }
-    if (!share || share.active !== true || !share.expires_at || Date.parse(share.expires_at) <= Date.now()) {
-      return inactiveTwiml();
+    if (!share) return inactiveTwiml();
+    if (share.active !== true || !share.expires_at || Date.parse(share.expires_at) <= Date.now()) {
+      // Checking in as home revokes the share, so say that if it's why the alert ended.
+      const { data: ended, error: endedErr } = await db
+        .from("members")
+        .select("name, status")
+        .eq("group_id", share.group_id)
+        .eq("user_id", share.user_id)
+        .maybeSingle();
+      if (endedErr) console.error(`voice member lookup failed: ${endedErr.message}`);
+      return inactiveTwiml(ended?.status === "reached" ? (ended.name as string | null) || "Your friend" : null);
     }
 
     const [memberRes, groupRes, profile] = await Promise.all([
