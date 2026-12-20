@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { formatLastSeen, isLocationExpired, isLocationStale } from "@/lib/location";
 import { formatDuration, formatTimeIst } from "@/lib/time";
 import type { MemberStatus } from "@/lib/types";
-import { StatusChip } from "./ui";
+import { Avatar, buttonClass, Card, ClockIcon, cn, HouseIcon, PhoneIcon, PinIcon, StatusChip } from "./ui";
 
 type SharePayload = {
   name: string;
@@ -26,6 +26,38 @@ const RATE_LIMIT_BACKOFF_MS = 15_000;
 function pollIntervalMs(): number {
   const raw = Number(process.env.NEXT_PUBLIC_SHARE_POLL_MS);
   return Number.isFinite(raw) && raw >= 1000 ? Math.round(raw) : DEFAULT_POLL_MS;
+}
+
+function mapsUrl({ lat, lng }: { lat: number; lng: number }): string {
+  return `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+}
+
+/** Calm zone: a plain background over the sky, with no winter decoration and no motion. */
+function SharePageFrame({ children }: { children: ReactNode }) {
+  return (
+    <div className="min-h-dvh bg-background">
+      <header className="border-b pt-[env(safe-area-inset-top)]">
+        <p className="mx-auto flex min-h-14 max-w-md items-center justify-between gap-space-sm px-space-md">
+          <span className="font-display font-semibold">AfterParty</span>
+          <span className="text-sm text-muted">Emergency share</span>
+        </p>
+      </header>
+      <main className="mx-auto flex max-w-md flex-col gap-3 px-space-md py-space-lg">{children}</main>
+    </div>
+  );
+}
+
+function Call112() {
+  return (
+    <a href="tel:112" className={buttonClass({ variant: "danger", block: true })}>
+      <PhoneIcon />
+      Call 112
+    </a>
+  );
+}
+
+function Disclaimer() {
+  return <p className="text-center text-xs text-muted">AfterParty supports, never replaces, 112.</p>;
 }
 
 /** Public, read-only share view: name, status, deadline, and last known location with timestamp only. */
@@ -96,84 +128,159 @@ export function ShareView({ token }: { token: string }) {
 
   if (state.kind === "loading") {
     return (
-      <main className="mx-auto flex max-w-md flex-col gap-space-md p-space-md">
-        <h1 className="text-xl font-semibold">Emergency share</h1>
-        <p className="text-sm text-muted">Loading status…</p>
-      </main>
+      <SharePageFrame>
+        <h1 className="text-2xl font-bold">Emergency share</h1>
+        <p role="status" className="text-sm text-muted">
+          Loading status…
+        </p>
+        <Call112 />
+        <Disclaimer />
+      </SharePageFrame>
     );
   }
 
   if (state.kind === "unavailable") {
+    // A closed link can mean "reached home" or "revoked", so never suggest that they're safe.
     return (
-      <main className="mx-auto flex max-w-md flex-col gap-space-md p-space-md">
-        <div role="status" className="share-card flex flex-col gap-space-sm border-warning/80 p-space-md">
-          <h1 className="font-display text-xl font-semibold text-warning">Link expired or revoked</h1>
-          <p className="text-sm text-text">{state.message}</p>
+      <SharePageFrame>
+        <Card role="status" className="flex flex-col gap-space-sm border-warning/70">
+          <h1 className="text-xl font-semibold text-warning">Link expired or revoked</h1>
+          <p className="text-sm">{state.message}</p>
           <p className="text-sm text-muted">
             Sharing stops automatically once someone checks in as reached home or revokes their link.
           </p>
-        </div>
-      </main>
+        </Card>
+        <Call112 />
+        <Disclaimer />
+      </SharePageFrame>
     );
   }
 
   if (state.kind === "error") {
     return (
-      <main className="mx-auto flex max-w-md flex-col gap-space-md p-space-md">
-        <div role="alert" className="share-card flex flex-col gap-space-sm border-danger-fill/80 p-space-md">
-          <h1 className="font-display text-xl font-semibold text-text">Emergency share</h1>
+      <SharePageFrame>
+        <Card role="alert" className="flex flex-col gap-space-sm border-danger/70">
+          <h1 className="text-xl font-semibold">Emergency share</h1>
           <p className="text-sm text-danger">{state.message}</p>
-        </div>
-      </main>
+        </Card>
+        <Call112 />
+        <Disclaimer />
+      </SharePageFrame>
     );
   }
 
   const { data } = state;
+  const updateNote = (
+    <p className="text-center text-xs text-muted tabular-nums">
+      Read-only · updates every {Math.round(pollIntervalMs() / 1000)} s · last checked {formatTimeIst(data.updatedAt)} IST
+    </p>
+  );
+  const person = (
+    <div className="flex flex-wrap items-center gap-3">
+      <Avatar name={data.name} className="h-12 w-12" />
+      <h1 className="min-w-0 flex-1 text-2xl font-bold break-words">{data.name}</h1>
+      <StatusChip status={data.status} className="shrink-0" />
+    </div>
+  );
+
+  if (data.status === "reached") {
+    return (
+      <SharePageFrame>
+        {person}
+        <Card role="status" className="flex items-start gap-3 border-success/70">
+          <HouseIcon className="mt-0.5 h-6 w-6 text-success" />
+          <div className="min-w-0">
+            <h2 className="text-lg font-semibold break-words text-success">{data.name} reached home ✓</h2>
+            <p className="text-sm text-muted">Location sharing has stopped.</p>
+          </div>
+        </Card>
+        {updateNote}
+        <Disclaimer />
+      </SharePageFrame>
+    );
+  }
+
   const deadlineMs = data.deadline ? Date.parse(data.deadline) : null;
   const left = deadlineMs !== null && now !== null ? deadlineMs - now : null;
+  const overdue = left !== null && left < 0;
+  const location =
+    data.lastLocation && now !== null && !isLocationExpired(data.lastLocation.at, now) ? data.lastLocation : null;
+  const stale = location !== null && now !== null && isLocationStale(location.at, now);
 
   return (
-    <main className="mx-auto flex max-w-md flex-col gap-space-md p-space-md">
-      <h1 className="font-display text-xl font-semibold">Emergency share</h1>
-      <div className="share-card flex flex-col gap-space-md p-space-md">
-        <div className="flex items-center justify-between gap-space-sm">
-          <h2 className="text-lg font-semibold">{data.name}</h2>
-          <StatusChip status={data.status} className="shrink-0" />
-        </div>
+    <SharePageFrame>
+      {person}
 
-        <div className="flex flex-col gap-space-xs">
-          <span className="text-xs font-medium text-muted">Deadline</span>
+      <div className="grid grid-cols-2 gap-space-sm">
+        <Card>
+          <h2 className="font-sans text-xs font-medium text-muted">Deadline</h2>
           {data.deadline ? (
-            <p className="text-sm tabular-nums">
-              {formatTimeIst(data.deadline)} IST
-              {left !== null && ` · ${left < 0 ? `${formatDuration(left)} overdue` : `${formatDuration(left)} left`}`}
-            </p>
+            <>
+              <p className="font-display text-xl font-semibold tabular-nums">{formatTimeIst(data.deadline)} IST</p>
+              {left !== null && (
+                <p
+                  className={cn(
+                    "flex items-center gap-1 text-xs tabular-nums",
+                    overdue ? "font-semibold text-warning" : "text-muted",
+                  )}
+                >
+                  {overdue && <ClockIcon className="h-3.5 w-3.5" />}
+                  {formatDuration(left)} {overdue ? "overdue" : "left"}
+                </p>
+              )}
+            </>
           ) : (
             <p className="text-sm text-muted">No deadline set</p>
           )}
-        </div>
+        </Card>
 
-        <div className="flex flex-col gap-space-xs">
-          <span className="text-xs font-medium text-muted">Last known location</span>
-          {data.lastLocation && now !== null && !isLocationExpired(data.lastLocation.at, now) ? (
+        <Card>
+          <h2 className="font-sans text-xs font-medium text-muted">Last seen</h2>
+          {location && now !== null ? (
             <>
-              <p className="text-sm tabular-nums">
-                {data.lastLocation.lat.toFixed(5)}, {data.lastLocation.lng.toFixed(5)}
-              </p>
-              <p className={isLocationStale(data.lastLocation.at, now) ? "text-xs text-warning" : "text-xs text-muted"}>
-                {formatLastSeen(data.lastLocation.at, now)} ({formatTimeIst(data.lastLocation.at)} IST)
-                {isLocationStale(data.lastLocation.at, now) ? " · stale" : ""}
+              <p className="font-display text-xl font-semibold tabular-nums">{formatTimeIst(location.at)} IST</p>
+              <p className={cn("text-xs", stale ? "font-semibold text-warning" : "text-muted")}>
+                {formatLastSeen(location.at, now).replace(/^last seen /, "")}
+                {stale && " · stale"}
               </p>
             </>
           ) : (
-            <p className="text-sm text-muted">No location shared</p>
+            <p className="text-sm text-muted">Not available</p>
           )}
-        </div>
-
-        <p className="text-xs text-muted">
-          Read-only · updates every {Math.round(pollIntervalMs() / 1000)} s · last checked {formatTimeIst(data.updatedAt)} IST
-        </p>
+        </Card>
       </div>
-    </main>
+
+      <Card className="flex flex-col gap-3">
+        <div className="flex items-start gap-3">
+          <PinIcon className={cn("mt-0.5 h-6 w-6", location ? "text-info" : "text-muted")} />
+          <div className="min-w-0">
+            <h2 className="font-semibold">Last known location</h2>
+            {location ? (
+              <p className="text-sm text-muted tabular-nums">
+                {location.lat.toFixed(5)}, {location.lng.toFixed(5)}
+              </p>
+            ) : (
+              <p className="text-sm text-muted">No location shared</p>
+            )}
+          </div>
+        </div>
+        {location && (
+          <a
+            href={mapsUrl(location)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={buttonClass({ variant: "secondary", block: true })}
+          >
+            Open in Maps ↗<span className="sr-only"> (opens in a new tab)</span>
+          </a>
+        )}
+      </Card>
+
+      <Call112 />
+
+      <p className="text-center text-xs break-words text-muted">Sharing stops once {data.name} taps Reached home.</p>
+      <Disclaimer />
+      {updateNote}
+    </SharePageFrame>
   );
 }

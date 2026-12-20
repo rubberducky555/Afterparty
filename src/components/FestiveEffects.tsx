@@ -228,6 +228,17 @@ export function Huddle({ members, justHomeId }: { members: readonly MemberMark[]
   );
 }
 
+/** Night Wrapped's public huddle: one penguin per person home. Decorative, so show the "Home safe" count with it. */
+export function RecapHuddle({ count, className }: { count: number; className?: string }) {
+  return (
+    <span aria-hidden="true" className={cn("flex flex-wrap items-end justify-center gap-space-sm", className)}>
+      {Array.from({ length: count }, (_, i) => (
+        <PenguinMark key={i} scarf={memberColour(i)} className="h-11 w-11" />
+      ))}
+    </span>
+  );
+}
+
 const BURST = Array.from({ length: 12 }, (_, i) => {
   const angle = (i / 12) * 2 * Math.PI;
   const distance = 70 + (i % 3) * 22;

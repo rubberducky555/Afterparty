@@ -228,13 +228,6 @@
 }
 
 @layer components {
-  /* Plain card for the /s/[token] emergency share view (calm zone). */
-  .share-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--corner-card);
-  }
-
   /* Press feedback. Never on SOS. */
   .pressable {
     transition: transform var(--motion-press);

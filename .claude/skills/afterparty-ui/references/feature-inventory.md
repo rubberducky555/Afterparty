@@ -57,7 +57,7 @@ If you find a control on `main` that isn't listed here, keep it too, and add it 
 - The "Everyone's home" summary, and **NightWrappedCard** (when everyone is home, or the group is done): the stat tiles, buddy pairs, Show my first name in Night Wrapped, Share Night Wrapped link (with "Creating link…"), the share link field and **Save as image**.
 
 ## Public pages
-- `/s/:token` (ShareView): every state, including loading, expired or revoked, reached, overdue and last location.
+- `/s/:token` (ShareView): every state, including loading, expired or revoked, reached, overdue and last location, with the Open in Maps link and Call 112.
 - `/w/:token` (WrappedShareView): the Night Wrapped recap, loading, error and expired or revoked.
 - `/join/:inviteToken`: invited by, Join, and "You're already in this group".
 

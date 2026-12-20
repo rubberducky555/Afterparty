@@ -200,17 +200,22 @@ function StatTile({ value, label, className }: { value: string | number; label: 
 
 /**
  * Shared recap for both the Live tab summary and the public /w/[token] page. `seatByName` (first name →
- * seat) adds scarf-colour dots to the buddy pairs; the public page doesn't have it.
+ * seat) adds scarf-colour dots to the buddy pairs; the public page doesn't have it. `asPage` makes the
+ * group name the page's h1.
  */
 export function WrappedRecapContent({
   data,
   showImageButton = true,
   seatByName,
+  asPage = false,
 }: {
   data: NightWrappedData;
   showImageButton?: boolean;
   seatByName?: ReadonlyMap<string, number>;
+  asPage?: boolean;
 }) {
+  const Title = asPage ? "h1" : "h3";
+  const Section = asPage ? "h2" : "h4";
   const buddy = (name: string) => {
     const seat = seatByName?.get(name);
     return (
@@ -231,7 +236,7 @@ export function WrappedRecapContent({
     <div className="relative z-10 flex flex-col gap-space-md">
       <div className="min-w-0 pr-space-xl">
         <p className="text-xs font-semibold text-muted">Night Wrapped</p>
-        <h3 className="text-2xl font-bold break-words">{data.groupName}</h3>
+        <Title className="text-2xl font-bold break-words">{data.groupName}</Title>
         {(data.venueLabel || data.nightDate) && (
           <p className="text-sm text-muted">{[data.venueLabel, data.nightDate].filter(Boolean).join(" · ")}</p>
         )}
@@ -246,7 +251,7 @@ export function WrappedRecapContent({
 
       <div className="grid gap-space-md sm:grid-cols-2">
         <div>
-          <h4 className="mb-space-xs text-sm font-semibold">When everyone got home</h4>
+          <Section className="mb-space-xs font-sans text-sm font-semibold tracking-normal">When everyone got home</Section>
           {data.arrivals.length === 0 && data.unnamedArrivalsCount === 0 ? (
             <p className="text-sm text-muted">No arrivals recorded yet.</p>
           ) : (
@@ -267,7 +272,7 @@ export function WrappedRecapContent({
         </div>
 
         <div>
-          <h4 className="mb-space-xs text-sm font-semibold">Buddy pairs</h4>
+          <Section className="mb-space-xs font-sans text-sm font-semibold tracking-normal">Buddy pairs</Section>
           {data.buddyPairs.length === 0 && data.unnamedPairCount === 0 ? (
             <p className="text-sm text-muted">No buddy pairs recorded.</p>
           ) : (
