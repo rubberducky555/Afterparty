@@ -8,7 +8,14 @@ export type SmsResult = { ok: boolean; sid?: string; skipped?: true; error?: str
 export type CallResult = { ok: boolean; sid?: string; skipped?: true; error?: string };
 
 const DEFAULT_TIMEOUT_MS = 10_000;
-const CALL_STATUS_EVENTS = ["completed", "no-answer", "busy", "failed", "canceled"] as const;
+// Twilio only accepts initiated|ringing|answered|completed here. "completed" also fires for calls
+// that end busy, no-answer, failed or canceled; the real outcome arrives in CallStatus.
+const CALL_STATUS_EVENTS = ["completed"] as const;
+
+/** Twilio's error code and HTTP status, never its message (which can contain the phone number). */
+function twilioError(code: unknown, httpStatus: number): string {
+  return typeof code === "number" ? `Twilio error ${code} (HTTP ${httpStatus})` : `Twilio HTTP ${httpStatus}`;
+}
 
 function timeoutMs(): number {
   const raw = Number(process.env.TWILIO_TIMEOUT_MS);
@@ -32,7 +39,7 @@ export async function sendSms(to: string | null, body: string): Promise<SmsResul
     });
     const data = ((await res.json().catch(() => null)) ?? {}) as { sid?: string; code?: number };
     if (res.ok) return { ok: true, sid: typeof data.sid === "string" ? data.sid : undefined };
-    return { ok: false, error: `Twilio error ${data.code ?? res.status}` };
+    return { ok: false, error: twilioError(data.code, res.status) };
   } catch {
     return { ok: false, error: "couldn't connect to Twilio" };
   }
@@ -74,7 +81,7 @@ export async function placeEmergencyCall(
     });
     const data = ((await res.json().catch(() => null)) ?? {}) as { sid?: string; code?: number };
     if (res.ok) return { ok: true, sid: typeof data.sid === "string" ? data.sid : undefined };
-    return { ok: false, error: `Twilio error ${data.code ?? res.status}` };
+    return { ok: false, error: twilioError(data.code, res.status) };
   } catch {
     return { ok: false, error: "couldn't connect to Twilio" };
   }
