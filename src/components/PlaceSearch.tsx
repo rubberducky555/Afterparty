@@ -61,7 +61,6 @@ export function PlaceSearch({
 
   return (
     <div className="flex flex-col gap-space-xs">
-      <span className="text-sm font-semibold text-muted">{label}</span>
       {value && (
         <Card className="p-space-sm text-sm">
           <span className="text-success">✓</span> {value.label}{" "}
@@ -71,12 +70,17 @@ export function PlaceSearch({
         </Card>
       )}
       <Input
+        label={label}
         placeholder={value ? changePlaceholder : placeholder}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
       {searching && <p className="text-sm text-muted">Searching…</p>}
-      {error && <p className="text-sm text-danger">{error}</p>}
+      {error && (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      )}
       {results.length > 0 && (
         <ul className="divide-y divide-border rounded-lg border border-control bg-raised">
           {results.map((p) => (

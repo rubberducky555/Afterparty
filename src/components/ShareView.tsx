@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { formatLastSeen, isLocationExpired, isLocationStale } from "@/lib/location";
-import { formatDuration, formatTimeIst } from "@/lib/time";
+import { formatDuration, formatOverdue, formatTimeIst } from "@/lib/time";
 import type { MemberStatus } from "@/lib/types";
 import { Avatar, buttonClass, Card, ClockIcon, cn, HouseIcon, PhoneIcon, PinIcon, StatusChip } from "./ui";
 
@@ -107,7 +107,11 @@ export function ShareView({ token }: { token: string }) {
                 },
           );
         } else if (!res.ok) {
-          setState({ kind: "error", message: body?.error?.message || "Could not load status." });
+          setState((prev) =>
+            prev.kind === "active"
+              ? prev
+              : { kind: "error", message: body?.error?.message || "Could not load status." },
+          );
         } else {
           setState({ kind: "active", data: body as SharePayload });
         }
@@ -225,7 +229,7 @@ export function ShareView({ token }: { token: string }) {
                   )}
                 >
                   {overdue && <ClockIcon className="h-3.5 w-3.5" />}
-                  {formatDuration(left)} {overdue ? "overdue" : "left"}
+                  {overdue ? formatOverdue(left) : `${formatDuration(left)} left`}
                 </p>
               )}
             </>

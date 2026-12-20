@@ -69,7 +69,7 @@ export function resolveLastTrainIso(
 /**
  * Evaluate whether to show a last-metro warning banner for a member's `leaveBy` time.
  * - `leaveBy` after last train (`minutesUntilLastTrain < 0`): returns `kind: "missed"` suggesting a cab.
- * - `0 <= minutesUntilLastTrain <= warningWindowMin`: returns `kind: "soon"` ("Last metro in X min, leave now").
+ * - `0 <= minutesUntilLastTrain <= warningWindowMin`: returns `kind: "soon"` ("Your leave-by is X min before the last metro").
  * - Otherwise (outside window, unknown station, or missing `leaveBy`): returns `null`.
  */
 export function evaluateLastMetroWarning(input: {
@@ -119,7 +119,7 @@ export function evaluateLastMetroWarning(input: {
       lastTrainIst: station.lastTrainIst,
       lastTrainIso: trainIso,
       minutesUntilLastTrain,
-      message: `Last metro in ${minutesUntilLastTrain} min, leave now`,
+      message: `Your leave-by is ${minutesUntilLastTrain} min before the last metro`,
       source: "estimate",
     };
   }

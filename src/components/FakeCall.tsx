@@ -30,6 +30,29 @@ function CallButton({ kind, label, onClick }: { kind: "accept" | "end"; label: s
   );
 }
 
+/** Moves focus into the call screen, makes the page behind inert, and puts focus back when it closes. */
+function useCallDialog(open: boolean) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const dialog = ref.current;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const inerted: HTMLElement[] = [];
+    for (const el of Array.from(document.body.children)) {
+      if (el instanceof HTMLElement && !el.contains(dialog) && !el.inert) {
+        el.inert = true;
+        inerted.push(el);
+      }
+    }
+    dialog?.focus();
+    return () => {
+      inerted.forEach((el) => (el.inert = false));
+      if (previous?.isConnected) previous.focus();
+    };
+  }, [open]);
+  return ref;
+}
+
 /**
  * The "Getting home" card: the fake call, next to `cabTile`. The call screen is a calm zone, and nothing
  * on it may show that the call is simulated.
@@ -157,6 +180,8 @@ export function FakeCall({ cabTile }: { cabTile?: ReactNode }) {
   }
 
   const displayCaller = callerName.trim() || DEFAULT_CALLER;
+  const callOpen = phase === "ringing" || phase === "in_call";
+  const dialogRef = useCallDialog(callOpen);
 
   return (
     <>
@@ -175,8 +200,12 @@ export function FakeCall({ cabTile }: { cabTile?: ReactNode }) {
 
         {phase === "countdown" && (
           <div className="flex flex-col gap-space-xs">
-            <p role="status" className="text-sm text-info tabular-nums">
-              Incoming fake call from {displayCaller} in {secondsLeft} s…
+            {/* Announced once; the ticking number is hidden from screen readers. */}
+            <p role="status" className="sr-only">
+              A call from {displayCaller} is coming in {DEFAULT_DELAY_SEC} seconds.
+            </p>
+            <p aria-hidden="true" className="text-sm text-info tabular-nums">
+              Call from {displayCaller} in {secondsLeft} s…
             </p>
             <Button variant="secondary" block onClick={cancel}>
               Cancel
@@ -195,13 +224,15 @@ export function FakeCall({ cabTile }: { cabTile?: ReactNode }) {
       </Card>
 
       {/* On <body>, so the call still shows while the Live tab is hidden behind another tab */}
-      {(phase === "ringing" || phase === "in_call") &&
+      {callOpen &&
         createPortal(
           <div
+            ref={dialogRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-label={phase === "ringing" ? `Incoming call from ${displayCaller}` : `In call with ${displayCaller}`}
-            className="fixed inset-0 z-50 flex flex-col items-center overflow-y-auto bg-background px-space-lg pt-[max(15vh,env(safe-area-inset-top))] pb-[calc(env(safe-area-inset-bottom)+4rem)] text-center text-text"
+            className="fixed inset-0 z-50 flex flex-col items-center overflow-y-auto bg-background px-space-lg pt-[max(15vh,env(safe-area-inset-top))] pb-[calc(env(safe-area-inset-bottom)+4rem)] text-center text-text outline-none"
           >
             <p className={cn("tabular-nums", phase === "ringing" ? "text-muted" : "text-success")}>
               {phase === "ringing" ? "Incoming call…" : formatDuration(callSeconds * 1000)}

@@ -8,7 +8,7 @@ import LiveTab from "./LiveTab";
 import PlanTab from "./PlanTab";
 import RidesTab from "./RidesTab";
 import { useShell } from "./shell";
-import { cn, PeopleIcon, Tabs } from "./ui";
+import { ClockIcon, cn, FootprintsIcon, HouseIcon, PeopleIcon, Tabs } from "./ui";
 
 const TABS = ["Plan", "Rides", "Live"] as const;
 type Tab = (typeof TABS)[number];
@@ -18,10 +18,10 @@ type GroupMeta = Pick<GroupRow, "name" | "venue_label" | "venue_station" | "nigh
   members: Pick<MemberRow, "user_id" | "leave_by" | "status">[];
 };
 
-const STATUS: Record<GroupRow["status"], { text: string; className: string }> = {
-  planning: { text: "Planning", className: "border-border text-muted" },
-  live: { text: "Night is on", className: "border-warning text-warning" },
-  done: { text: "Done", className: "border-success text-success" },
+const STATUS: Record<GroupRow["status"], { text: string; className: string; Icon: typeof ClockIcon }> = {
+  planning: { text: "Planning", className: "border-border text-muted", Icon: ClockIcon },
+  live: { text: "Night is on", className: "border-warning text-warning", Icon: FootprintsIcon },
+  done: { text: "Done", className: "border-success text-success", Icon: HouseIcon },
 };
 
 /** Opens on `?tab=` (SMS links use `?tab=live`), else on Live while the night is live, else on Plan. */
@@ -94,7 +94,7 @@ export default function GroupTabs({ groupId, initialTab }: { groupId: string; in
 }
 
 function GroupHeader({ meta, me }: { meta: GroupMeta; me: string | null }) {
-  const { text, className } = STATUS[meta.status];
+  const { text, className, Icon } = STATUS[meta.status];
   const mine = meta.members.find((m) => m.user_id === me);
   const count = meta.members.length;
   const details = [
@@ -109,7 +109,10 @@ function GroupHeader({ meta, me }: { meta: GroupMeta; me: string | null }) {
         <h1 className="text-2xl font-bold break-words">{meta.name}</h1>
         <p className="text-sm text-muted">{details.join(" · ")}</p>
         <div className="mt-space-sm flex flex-wrap items-center gap-space-sm text-xs font-semibold">
-          <span className={cn("rounded-full border px-space-sm py-[3px]", className)}>{text}</span>
+          <span className={cn("inline-flex items-center gap-1 rounded-full border px-space-sm py-[3px]", className)}>
+            <Icon className="h-3.5 w-3.5" />
+            {text}
+          </span>
           <span className="inline-flex items-center gap-1 rounded-full bg-tint px-space-sm py-1 text-info">
             <PeopleIcon className="h-3.5 w-3.5" />
             {count} {count === 1 ? "member" : "members"}

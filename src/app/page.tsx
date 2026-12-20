@@ -97,7 +97,11 @@ export default function HomePage() {
 
       <div className="flex flex-col gap-space-lg md:grid md:grid-cols-[minmax(0,1fr)_360px] md:items-start">
         <div className="flex min-w-0 flex-col gap-space-md">
-          {error && <p className="text-sm text-danger">{error}</p>}
+          {error && (
+            <p role="alert" className="text-sm text-danger">
+              {error}
+            </p>
+          )}
           {!groups && !error && <p className="text-muted">Loading…</p>}
           {groups?.length === 0 && (
             <Card className="flex flex-col items-center gap-space-sm text-center">
@@ -176,7 +180,11 @@ export default function HomePage() {
               value={when}
               onChange={(e) => setWhen(e.target.value)}
             />
-            {createError && <p className="text-sm text-danger">{createError}</p>}
+            {createError && (
+              <p role="alert" className="text-sm text-danger">
+                {createError}
+              </p>
+            )}
             <Button type="submit" block disabled={creating}>
               {creating ? "Creating…" : "Create group"}
             </Button>

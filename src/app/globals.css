@@ -209,7 +209,7 @@
     padding-bottom: env(safe-area-inset-bottom);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
   h1,
   h2,
@@ -382,4 +382,9 @@
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* A solid card with the info tint laid over its surface colour (a tint on its own would be see-through). */
+@utility surface-tint {
+  background-image: linear-gradient(var(--tint), var(--tint));
 }

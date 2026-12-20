@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { backend, getMyProfile, myUserId, type GroupEventRow, type GroupRow, type MemberRow } from "@/lib/backend";
 import { formatLastSeen, isLocationExpired, isLocationStale } from "@/lib/location";
-import { formatDuration, formatTimeIst } from "@/lib/time";
+import { formatDuration, formatOverdue, formatTimeIst } from "@/lib/time";
 import { firstNameOnly } from "@/lib/wrapped";
 import { CabAndLocation } from "./CabAndLocation";
 import { CrowdCard } from "./CrowdCard";
@@ -94,6 +94,7 @@ export default function LiveTab({
   const [actionError, setActionError] = useState<string | null>(null);
   const [showBurst, setShowBurst] = useState(false);
   const [checkedInAt, setCheckedInAt] = useState<string | null>(null); // shows the toast
+  const [stoppedSharing, setStoppedSharing] = useState(false); // location sharing was on when I tapped Reached
   const [justHomeId, setJustHomeId] = useState<string | null>(null);
   const [now, setNow] = useState<number | null>(null);
   const [crowdTick, setCrowdTick] = useState(0);
@@ -135,7 +136,6 @@ export default function LiveTab({
         members: (m.data ?? []) as LiveMember[],
         events: (e.data ?? []) as LiveEvent[],
       });
-      setCrowdTick((n) => n + 1);
       setLoadError(null);
     } catch (err) {
       if (request === latest.current) setLoadError((err as Error).message);
@@ -155,6 +155,12 @@ export default function LiveTab({
       clearTimeout(timer);
     };
   }, [refresh]);
+
+  // Crowd pulse and Night Wrapped change slowly: reload them every 60 s, not on every board poll.
+  useEffect(() => {
+    const timer = setInterval(() => setCrowdTick((n) => n + 1), 60_000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     const kickoff = setTimeout(() => setNow(Date.now()), 0);
@@ -217,6 +223,7 @@ export default function LiveTab({
       if (action === "reached") {
         setShowBurst(true);
         setTimeout(() => setShowBurst(false), SNOW_BURST_MS);
+        setStoppedSharing(sharingLocation);
         setCheckedInAt(res.reachedAt ?? new Date().toISOString());
         setJustHomeId(board?.me ?? null);
       }
@@ -309,12 +316,12 @@ export default function LiveTab({
       .filter(([name]) => firstNames.filter((n) => n === name).length === 1),
   );
 
-  // On phones the column wrappers are `contents`, so the cards follow `order-*` in one list: notices,
-  // board, my buttons, getting home, area and updates. From md up they are real columns.
+  // The markup is in phone order: notices, board, my buttons (Reached, SOS), getting home, area and
+  // updates. From md up, grid placement puts the cards in columns, with no `order-*`.
   // SosButton, CabAndLocation and FakeCall must keep their place in the tree: remounting them stops
   // location sharing or cancels a call.
   return (
-    <section className="flex flex-col gap-space-md p-space-md md:grid md:grid-cols-[280px_minmax(0,1fr)] md:items-start md:gap-space-lg md:px-0 md:pt-space-md lg:grid-cols-[290px_minmax(0,1fr)_320px] xl:grid-cols-[310px_minmax(0,1fr)_340px]">
+    <section className="flex flex-col gap-space-md p-space-md md:grid md:grid-cols-[280px_minmax(0,1fr)] md:items-start md:gap-x-space-lg md:gap-y-space-md md:px-0 md:pt-space-md lg:grid-cols-[290px_minmax(0,1fr)_320px] xl:grid-cols-[310px_minmax(0,1fr)_340px]">
       <div className="pointer-events-none fixed inset-x-0 top-1/3 z-30">
         <SnowBurst active={showBurst} />
       </div>
@@ -322,7 +329,7 @@ export default function LiveTab({
         <Toast
           icon={<SnowflakeIcon />}
           title="You're home, stay warm"
-          detail={`Checked in at ${formatTimeIst(checkedInAt)} · location sharing stopped`}
+          detail={`Checked in at ${formatTimeIst(checkedInAt)}${stoppedSharing ? " · location sharing stopped" : ""}`}
           action={
             <Button
               variant="ghost"
@@ -336,9 +343,7 @@ export default function LiveTab({
         />
       )}
 
-      {/* Centre column: notices, then getting home */}
-      <div className="contents min-w-0 flex-col gap-space-md md:col-start-2 md:row-start-1 md:flex">
-        <div className="order-1 flex min-w-0 flex-col gap-space-md empty:hidden">
+        <div className="flex min-w-0 flex-col gap-space-md empty:hidden md:col-start-2 md:row-start-1 lg:col-start-2">
           {loadError && (
             <p role="alert" className="text-sm text-danger">
               Can&apos;t refresh, so this board may be out of date: {loadError}
@@ -414,160 +419,153 @@ export default function LiveTab({
           )}
         </div>
 
-        <div className="order-4 flex min-w-0 flex-col gap-space-md">
-          <FakeCall
-            cabTile={
-              mine &&
-              !isReached && (
-                <ActionTile
-                  icon={<CabIcon />}
-                  highlight={safetyMode}
-                  aria-expanded={cabOpen}
-                  onClick={() => setCabOpen((open) => !open)}
-                >
-                  I&apos;m in a cab
-                </ActionTile>
-              )
-            }
-          />
-
-          {mine && (
-            <CabAndLocation
-              groupId={groupId}
-              isReached={isReached}
-              cabOpen={cabOpen}
-              onCabOpenChange={setCabOpen}
-              onSharingChange={setSharingLocation}
-              onChanged={refresh}
-            />
-          )}
-
-          <SafeSpotsCard groupId={groupId} locationKey={safeSpotsLocationKey} />
+      <Card id={BOARD_ID} className="scroll-mt-space-sm md:col-start-1 md:row-span-4 md:row-start-1 lg:row-span-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-space-sm">
+          <h2 className="text-lg font-semibold tabular-nums">
+            {home.length}/{members.length} home safe
+          </h2>
+          <p className="text-xs text-muted">Times are Delhi time (IST)</p>
         </div>
-      </div>
-
-      {/* Left column: the board */}
-      <div className="contents min-w-0 md:col-start-1 md:row-start-1 md:block">
-        <Card id={BOARD_ID} className="order-2 scroll-mt-space-sm">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-space-sm">
-            <h2 className="text-lg font-semibold tabular-nums">
-              {home.length}/{members.length} home safe
-            </h2>
-            <p className="text-xs text-muted">Times are Delhi time (IST)</p>
+        {!allHome && (
+          <div className="pt-space-sm">
+            <Huddle members={marks} justHomeId={justHomeId} />
           </div>
-          {!allHome && (
-            <div className="pt-space-sm">
-              <Huddle members={marks} justHomeId={justHomeId} />
-            </div>
-          )}
-          <ul className="-mb-space-sm mt-space-md divide-y divide-border border-t">
-            {members.map((m) => (
-              <li key={m.user_id} className="flex items-start gap-space-sm py-space-sm">
-                <Avatar name={m.name || "—"} seat={seatOf(m.user_id)} />
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center justify-between gap-x-space-sm gap-y-space-xs">
-                    <span className="min-w-0 font-semibold break-words">
-                      {m.name || "—"}
-                      {m.user_id === me && <span className="font-normal text-muted"> (you)</span>}
-                      {m.user_id.startsWith("demo-") && <span className="font-normal text-muted"> (demo)</span>}
+        )}
+        <ul className="-mb-space-sm mt-space-md divide-y divide-border border-t">
+          {members.map((m) => (
+            <li key={m.user_id} className="flex items-start gap-space-sm py-space-sm">
+              <Avatar name={m.name || "—"} seat={seatOf(m.user_id)} />
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center justify-between gap-x-space-sm gap-y-space-xs">
+                  <span className="min-w-0 font-semibold break-words">
+                    {m.name || "—"}
+                    {m.user_id === me && <span className="font-normal text-muted"> (you)</span>}
+                    {m.user_id.startsWith("demo-") && <span className="font-normal text-muted"> (demo)</span>}
+                  </span>
+                  <StatusChip status={m.status} />
+                </div>
+                <Deadline member={m} now={now} />
+                <div className="flex items-end justify-between gap-space-sm">
+                  <div className="min-w-0">
+                    <span className="block text-sm text-muted">
+                      {m.buddy_id ? `Buddy: ${names.get(m.buddy_id) ?? "left the group"}` : "No buddy yet"}
                     </span>
-                    <StatusChip status={m.status} />
-                  </div>
-                  <Deadline member={m} now={now} />
-                  <div className="flex items-end justify-between gap-space-sm">
-                    <div className="min-w-0">
+                    {m.cab && (
                       <span className="block text-sm text-muted">
-                        {m.buddy_id ? `Buddy: ${names.get(m.buddy_id) ?? "left the group"}` : "No buddy yet"}
+                        Cab: {m.cab.plate}
+                        {m.cab.driverName ? ` · driver ${m.cab.driverName}` : ""}
                       </span>
-                      {m.cab && (
-                        <span className="block text-sm text-muted">
-                          Cab: {m.cab.plate}
-                          {m.cab.driverName ? ` · driver ${m.cab.driverName}` : ""}
-                        </span>
-                      )}
-                      {!((hideOwnLocation || silentSharing) && m.user_id === me) && (
-                        <MemberLocation member={m} now={now} />
-                      )}
-                    </div>
-                    {mine && m.user_id !== me && m.status !== "reached" && (
-                      <Button
-                        variant="secondary"
-                        className="shrink-0 text-xs"
-                        disabled={busy !== null}
-                        onClick={() => vouch(m.user_id, m.name || "member")}
-                      >
-                        {busy === `vouch:${m.user_id}` ? "Saving…" : "With me"}
-                      </Button>
+                    )}
+                    {!((hideOwnLocation || silentSharing) && m.user_id === me) && (
+                      <MemberLocation member={m} now={now} />
                     )}
                   </div>
+                  {mine && m.user_id !== me && m.status !== "reached" && (
+                    <Button
+                      variant="secondary"
+                      className="shrink-0 text-xs"
+                      disabled={busy !== null}
+                      onClick={() => vouch(m.user_id, m.name || "member")}
+                    >
+                      {busy === `vouch:${m.user_id}` ? "Saving…" : "With me"}
+                    </Button>
+                  )}
                 </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </Card>
+
+      <Card className="flex flex-col gap-space-sm md:col-start-2 md:row-start-2 lg:sticky lg:top-below-header lg:col-start-3 lg:row-span-2 lg:row-start-1">
+        {isReached ? (
+          <p className="flex items-center justify-center gap-space-sm text-sm font-semibold text-success">
+            <HouseIcon />
+            You&apos;re checked in as home ✓
+          </p>
+        ) : (
+          <>
+            <Button block onClick={() => act("reached")} disabled={!mine || busy !== null}>
+              {busy === "reached" ? "Saving…" : "Reached ✓"}
+            </Button>
+            <div className="grid grid-cols-2 gap-space-sm">
+              <Button variant="secondary" onClick={() => act("late")} disabled={!mine || busy !== null}>
+                {busy === "late" ? "Saving…" : `Late +${LATE_MINUTES}`}
+              </Button>
+              <Button variant="secondary" onClick={() => act("need-ride")} disabled={!mine || busy !== null}>
+                {busy === "need-ride" ? "Requesting…" : "Need a ride"}
+              </Button>
+            </div>
+          </>
+        )}
+        {actionNote && (
+          <p role="status" className="text-sm text-muted">
+            {actionNote}
+          </p>
+        )}
+        {actionError && (
+          <p role="alert" className="text-sm text-danger">
+            {actionError}
+          </p>
+        )}
+        <SosButton
+          groupId={groupId}
+          disabled={!mine}
+          silentSosEnabled={silentSosEnabled}
+          consentLocation={consentLocation}
+          isReached={isReached}
+          onSent={refresh}
+          onSilentLocationStart={() => setHideOwnLocation(true)}
+        />
+      </Card>
+
+      <div className="flex min-w-0 flex-col gap-space-md md:col-start-2 md:row-start-3 lg:col-start-2 lg:row-start-2">
+        <FakeCall
+          cabTile={
+            mine &&
+            !isReached && (
+              <ActionTile
+                icon={<CabIcon />}
+                highlight={safetyMode}
+                aria-expanded={cabOpen}
+                onClick={() => setCabOpen((open) => !open)}
+              >
+                I&apos;m in a cab
+              </ActionTile>
+            )
+          }
+        />
+
+        {mine && (
+          <CabAndLocation
+            groupId={groupId}
+            isReached={isReached}
+            cabOpen={cabOpen}
+            onCabOpenChange={setCabOpen}
+            onSharingChange={setSharingLocation}
+            onChanged={refresh}
+          />
+        )}
+
+        <SafeSpotsCard groupId={groupId} locationKey={safeSpotsLocationKey} />
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-space-md md:col-start-2 md:row-start-4 lg:col-start-3 lg:row-start-3">
+        <CrowdCard groupId={groupId} refreshKey={crowdTick} />
+
+        <Card>
+          <h2 className="font-semibold">Updates</h2>
+          {events.length === 0 && <p className="mt-space-sm text-sm text-muted">Nothing yet.</p>}
+          <ul className="divide-y divide-border">
+            {events.map((e) => (
+              <li key={e.id} className="py-space-sm text-sm break-words last:pb-0">
+                <span className="text-muted tabular-nums">{formatTimeIst(e.at)}</span> ·{" "}
+                {(e.member_id && names.get(e.member_id)) || "Someone"} {EVENT_TEXT[e.type] ?? e.type}
+                {e.detail && ` (${e.detail})`}
               </li>
             ))}
           </ul>
         </Card>
-      </div>
-
-      {/* Right column (below the others on tablets, sticky on desktop): my buttons, area, updates */}
-      <div className="contents min-w-0 flex-col gap-space-md md:col-span-2 md:flex lg:sticky lg:top-below-header lg:col-span-1 lg:col-start-3 lg:row-start-1 lg:self-start">
-        <Card className="order-3 flex flex-col gap-space-sm">
-          {isReached ? (
-            <p className="flex items-center justify-center gap-space-sm text-sm font-semibold text-success">
-              <HouseIcon />
-              You&apos;re checked in as home ✓
-            </p>
-          ) : (
-            <>
-              <Button block onClick={() => act("reached")} disabled={!mine || busy !== null}>
-                {busy === "reached" ? "Saving…" : "Reached ✓"}
-              </Button>
-              <div className="grid grid-cols-2 gap-space-sm">
-                <Button variant="secondary" onClick={() => act("late")} disabled={!mine || busy !== null}>
-                  {busy === "late" ? "Saving…" : `Late +${LATE_MINUTES}`}
-                </Button>
-                <Button variant="secondary" onClick={() => act("need-ride")} disabled={!mine || busy !== null}>
-                  {busy === "need-ride" ? "Requesting…" : "Need a ride"}
-                </Button>
-              </div>
-            </>
-          )}
-          {actionNote && (
-            <p role="status" className="text-sm text-muted">
-              {actionNote}
-            </p>
-          )}
-          {actionError && (
-            <p role="alert" className="text-sm text-danger">
-              {actionError}
-            </p>
-          )}
-          <SosButton
-            groupId={groupId}
-            disabled={!mine}
-            silentSosEnabled={silentSosEnabled}
-            consentLocation={consentLocation}
-            isReached={isReached}
-            onSent={refresh}
-            onSilentLocationStart={() => setHideOwnLocation(true)}
-          />
-        </Card>
-
-        <div className="order-5 flex min-w-0 flex-col gap-space-md">
-          <CrowdCard groupId={groupId} refreshKey={crowdTick} />
-
-          <Card>
-            <h2 className="font-semibold">Updates</h2>
-            {events.length === 0 && <p className="mt-space-sm text-sm text-muted">Nothing yet.</p>}
-            <ul className="divide-y divide-border">
-              {events.map((e) => (
-                <li key={e.id} className="py-space-sm text-sm break-words last:pb-0">
-                  <span className="text-muted tabular-nums">{formatTimeIst(e.at)}</span> ·{" "}
-                  {(e.member_id && names.get(e.member_id)) || "Someone"} {EVENT_TEXT[e.type] ?? e.type}
-                  {e.detail && ` (${e.detail})`}
-                </li>
-              ))}
-            </ul>
-          </Card>
-        </div>
       </div>
     </section>
   );
@@ -588,7 +586,7 @@ function Deadline({ member, now }: { member: LiveMember; now: number | null }) {
   const left = Date.parse(member.deadline) - now;
   return (
     <span className={cn("block text-sm tabular-nums", left < 0 ? "text-danger" : "text-text")}>
-      Due {formatTimeIst(member.deadline)} · {left < 0 ? `${formatDuration(left)} overdue` : `${formatDuration(left)} left`}
+      Due {formatTimeIst(member.deadline)} · {left < 0 ? formatOverdue(left) : `${formatDuration(left)} left`}
     </span>
   );
 }

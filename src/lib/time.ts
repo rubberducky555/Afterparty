@@ -39,3 +39,8 @@ export function formatDuration(ms: number): string {
   const m = Math.floor(s / 60) % 60;
   return h > 0 ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`;
 }
+
+/** How late something is, in plain minutes: "12 min overdue" (at least 1). */
+export function formatOverdue(ms: number): string {
+  return `${Math.max(1, Math.floor(Math.abs(ms) / 60000))} min overdue`;
+}

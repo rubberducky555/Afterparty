@@ -19,7 +19,7 @@ test("lastMetroWarningMin defaults to 45 and respects NEXT_PUBLIC_LAST_METRO_WAR
   assert.equal(lastMetroWarningMin({ NEXT_PUBLIC_LAST_METRO_WARNING_MIN: "abc" }), 45);
 });
 
-test("shows 'Last metro in X min, leave now' within the default 45-min window (including boundary)", () => {
+test('shows "Your leave-by is X min before the last metro" within the default 45-min window (including boundary)', () => {
   const nightStart = "2026-12-31T20:00:00+05:30";
   // Hauz Khas lastTrainIst = 23:15
   const atBoundary = evaluateLastMetroWarning({
@@ -30,7 +30,7 @@ test("shows 'Last metro in X min, leave now' within the default 45-min window (i
   });
   assert.equal(atBoundary?.kind, "soon");
   assert.equal(atBoundary?.minutesUntilLastTrain, 45);
-  assert.equal(atBoundary?.message, "Last metro in 45 min, leave now");
+  assert.equal(atBoundary?.message, "Your leave-by is 45 min before the last metro");
   assert.equal(atBoundary?.source, "estimate");
 
   const midWindow = evaluateLastMetroWarning({
@@ -41,7 +41,7 @@ test("shows 'Last metro in X min, leave now' within the default 45-min window (i
   });
   assert.equal(midWindow?.kind, "soon");
   assert.equal(midWindow?.minutesUntilLastTrain, 20);
-  assert.equal(midWindow?.message, "Last metro in 20 min, leave now");
+  assert.equal(midWindow?.message, "Your leave-by is 20 min before the last metro");
 });
 
 test("hides banner when leave-by time is earlier than the warning window", () => {

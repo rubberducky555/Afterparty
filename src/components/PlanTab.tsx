@@ -44,7 +44,8 @@ export default function PlanTab({ groupId, onStarted }: { groupId: string; onSta
   const [group, setGroup] = useState<GroupRow | null>(null);
   const [members, setMembers] = useState<MemberRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null); // the tab could not load
+  const [actionError, setActionError] = useState<string | null>(null); // an action failed: shown inline
 
   const [homeByLocal, setHomeByLocal] = useState("");
   const [computeNote, setComputeNote] = useState<string | null>(null);
@@ -85,7 +86,7 @@ export default function PlanTab({ groupId, onStarted }: { groupId: string; onSta
   }, [copied]);
 
   if (loading) return <section className="p-space-md text-muted">Loading…</section>;
-  if (error)
+  if (error && !group)
     return (
       <section role="alert" className="p-space-md text-danger">
         {error}
@@ -138,12 +139,13 @@ export default function PlanTab({ groupId, onStarted }: { groupId: string; onSta
 
   async function setMemberInvites(allow: boolean) {
     setBusy("settings");
+    setActionError(null);
     setGroup({ ...group!, allow_member_invites: allow });
     try {
       await api(`/api/groups/${groupId}/settings`, { method: "PATCH", body: { allowMemberInvites: allow } });
     } catch (e) {
       setGroup({ ...group!, allow_member_invites: !allow });
-      setError((e as Error).message);
+      setActionError((e as Error).message);
     } finally {
       setBusy(null);
     }
@@ -152,11 +154,12 @@ export default function PlanTab({ groupId, onStarted }: { groupId: string; onSta
   async function remove(m: MemberRow) {
     if (!window.confirm(`Remove ${m.name || "this member"} from the group? Their invite link stops working.`)) return;
     setBusy(`remove:${m.user_id}`);
+    setActionError(null);
     try {
       await api(`/api/groups/${groupId}/members/${encodeURIComponent(m.user_id)}`, { method: "DELETE" });
       await load();
     } catch (e) {
-      setError((e as Error).message);
+      setActionError((e as Error).message);
     } finally {
       setBusy(null);
     }
@@ -164,7 +167,7 @@ export default function PlanTab({ groupId, onStarted }: { groupId: string; onSta
 
   async function recompute() {
     setBusy("compute");
-    setError(null);
+    setActionError(null);
     setComputeNote(null);
     try {
       const body = homeByLocal ? { homeBy: istLocalToIso(homeByLocal) } : {};
@@ -181,7 +184,7 @@ export default function PlanTab({ groupId, onStarted }: { groupId: string; onSta
       );
       await load();
     } catch (e) {
-      setError((e as Error).message);
+      setActionError((e as Error).message);
     } finally {
       setBusy(null);
     }
@@ -189,6 +192,11 @@ export default function PlanTab({ groupId, onStarted }: { groupId: string; onSta
 
   return (
     <section className="flex flex-col gap-space-md p-space-md md:px-0">
+      {(error || actionError) && (
+        <p role="alert" className="text-sm text-danger">
+          {actionError ?? error}
+        </p>
+      )}
       <LastMetroBanner
         stationName={group.venue_station}
         routeLegs={mine?.route?.legs}

@@ -143,8 +143,8 @@ export default function ProfilePage() {
         <Card className="flex flex-col gap-space-sm">
           <h2 className="font-display font-semibold">Emergency contact</h2>
           <Input
-            placeholder="Name (e.g. Mummy)"
-            aria-label="Emergency contact name"
+            label="Name"
+            placeholder="e.g. Mummy"
             value={profile.emergencyContact?.name ?? ""}
             onChange={(e) =>
               update({ emergencyContact: { name: e.target.value, phone: profile.emergencyContact?.phone ?? "" } })
@@ -153,8 +153,8 @@ export default function ProfilePage() {
           <Input
             type="tel"
             inputMode="tel"
-            placeholder="Phone"
-            aria-label="Emergency contact phone"
+            label="Phone"
+            placeholder="+91 98765 43210"
             value={profile.emergencyContact?.phone ?? ""}
             onChange={(e) =>
               update({ emergencyContact: { name: profile.emergencyContact?.name ?? "", phone: e.target.value } })
@@ -192,7 +192,7 @@ export default function ProfilePage() {
           </div>
         </Card>
 
-        <Card className="flex flex-col gap-space-xs border-info/40 bg-info/10">
+        <Card className="flex flex-col gap-space-xs border-info/40 surface-tint">
           <div className="flex items-center justify-between gap-space-sm">
             <h2 className="font-display font-semibold">Just for you</h2>
             <span className="inline-flex items-center gap-1 rounded-full border border-info/50 px-space-sm py-[3px] text-xs font-semibold text-info">

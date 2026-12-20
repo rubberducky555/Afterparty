@@ -128,11 +128,11 @@ export default function LoginPage() {
 
       <form onSubmit={onSubmit} className="flex flex-col gap-space-sm">
         {mode === "signUp" && (
-          <Input placeholder="Name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
+          <Input label="Name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
         )}
         <Input
           type="email"
-          placeholder="Email"
+          label="Email"
           autoComplete="email"
           required
           value={email}
@@ -140,14 +140,19 @@ export default function LoginPage() {
         />
         <Input
           type="password"
-          placeholder="Password (8+ characters)"
+          label="Password"
+          hint="8+ characters"
           autoComplete={mode === "signUp" ? "new-password" : "current-password"}
           minLength={8}
           required
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
-        {error && <p className="text-sm text-danger">{error}</p>}
+        {error && (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        )}
         <Button type="submit" block disabled={busy}>
           {busy ? "…" : mode === "signIn" ? "Sign in" : "Create account"}
         </Button>
