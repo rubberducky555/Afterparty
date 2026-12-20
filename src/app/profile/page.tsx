@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
 import { PlaceSearch } from "@/components/PlaceSearch";
 import { useShell } from "@/components/shell";
-import { Button, Card, Input, Switch } from "@/components/ui";
+import { Avatar, Button, Card, Input, ShieldIcon, Switch } from "@/components/ui";
 import { getMyProfile, saveMyProfile } from "@/lib/backend";
 import { currentNext } from "@/lib/nav";
 import { getTheme, setTheme, subscribeTheme } from "@/lib/theme";
@@ -110,34 +110,41 @@ export default function ProfilePage() {
     );
 
   return (
-    <main className="page-enter mx-auto max-w-md p-space-md">
-      <h1 className="text-xl font-semibold">Profile setup</h1>
-      <p className="text-sm text-muted">{profile.email}</p>
+    <main className="page-enter mx-auto w-full max-w-md p-space-md">
+      <header className="flex items-center gap-space-md">
+        <Avatar name={profile.name || profile.email} className="h-12 w-12 text-lg" />
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl font-bold">Profile setup</h1>
+          <p className="truncate text-sm text-muted">{profile.email}</p>
+        </div>
+      </header>
 
       <form onSubmit={onSave} className="mt-space-md flex flex-col gap-space-md">
-        <Input label="Name" value={profile.name} onChange={(e) => update({ name: e.target.value })} />
-
-        <Input
-          label="Phone"
-          type="tel"
-          inputMode="tel"
-          placeholder="+91 98765 43210"
-          value={profile.phone}
-          onChange={(e) => update({ phone: e.target.value })}
-        />
-
-        <PlaceSearch
-          label="Home"
-          value={profile.home}
-          onPick={(home) => update({ home })}
-          placeholder="Search: Dwarka, Saket, Noida Sec 18…"
-          changePlaceholder="Search to change your home"
-        />
+        <Card className="flex flex-col gap-space-sm">
+          <h2 className="font-display font-semibold">About you</h2>
+          <Input label="Name" value={profile.name} onChange={(e) => update({ name: e.target.value })} />
+          <Input
+            label="Phone"
+            type="tel"
+            inputMode="tel"
+            placeholder="+91 98765 43210"
+            value={profile.phone}
+            onChange={(e) => update({ phone: e.target.value })}
+          />
+          <PlaceSearch
+            label="Home"
+            value={profile.home}
+            onPick={(home) => update({ home })}
+            placeholder="Search: Dwarka, Saket, Noida Sec 18…"
+            changePlaceholder="Search to change your home"
+          />
+        </Card>
 
         <Card className="flex flex-col gap-space-sm">
-          <span className="text-sm font-medium">Emergency contact</span>
+          <h2 className="font-display font-semibold">Emergency contact</h2>
           <Input
             placeholder="Name (e.g. Mummy)"
+            aria-label="Emergency contact name"
             value={profile.emergencyContact?.name ?? ""}
             onChange={(e) =>
               update({ emergencyContact: { name: e.target.value, phone: profile.emergencyContact?.phone ?? "" } })
@@ -147,6 +154,7 @@ export default function ProfilePage() {
             type="tel"
             inputMode="tel"
             placeholder="Phone"
+            aria-label="Emergency contact phone"
             value={profile.emergencyContact?.phone ?? ""}
             onChange={(e) =>
               update({ emergencyContact: { name: profile.emergencyContact?.name ?? "", phone: e.target.value } })
@@ -154,41 +162,54 @@ export default function ProfilePage() {
           />
         </Card>
 
-        <div className="divide-y divide-border">
-          <Switch
-            checked={profile.consentLocation}
-            onChange={(v) => update({ consentLocation: v })}
-            label="Share live location with my group"
-            hint="Only during the night, until you tap Reached."
-          />
-          <Switch
-            checked={profile.consentEmergencySms}
-            onChange={(v) => update({ consentEmergencySms: v })}
-            label="Allow emergency SMS/call"
-            hint="If you don't check in and don't respond, we text and call your emergency contact."
-          />
+        <Card className="flex flex-col gap-space-xs">
+          <h2 className="font-display font-semibold">Sharing</h2>
+          <div className="divide-y divide-border">
+            <Switch
+              checked={profile.consentLocation}
+              onChange={(v) => update({ consentLocation: v })}
+              label="Share live location with my group"
+              hint="Only during the night, until you tap Reached."
+            />
+            <Switch
+              checked={profile.consentEmergencySms}
+              onChange={(v) => update({ consentEmergencySms: v })}
+              label="Allow emergency SMS/call"
+              hint="If you don't check in and don't respond, we text and call your emergency contact."
+            />
+            <Switch
+              checked={Boolean(profile.silentSosEnabled)}
+              onChange={(v) => update({ silentSosEnabled: v })}
+              label="Silent SOS (hold 3 s)"
+              hint="Off by default. When on, press and hold the SOS button for 3 seconds to silently text your buddy and emergency contact with your share link and start location sharing. Does not dial 112 and shows no alert on your screen or event feed."
+            />
+            <Switch
+              checked={Boolean(profile.wrappedOptIn)}
+              onChange={(v) => update({ wrappedOptIn: v })}
+              label="Appear in Night Wrapped"
+              hint="Off by default. When on, your first name, arrival time, and buddy pair can appear on the morning recap card. Off: you're counted in totals only."
+            />
+          </div>
+        </Card>
+
+        <Card className="flex flex-col gap-space-xs border-info/40 bg-info/10">
+          <div className="flex items-center justify-between gap-space-sm">
+            <h2 className="font-display font-semibold">Just for you</h2>
+            <span className="inline-flex items-center gap-1 rounded-full border border-info/50 px-space-sm py-[3px] text-xs font-semibold text-info">
+              <ShieldIcon className="h-3.5 w-3.5" />
+              Private
+            </span>
+          </div>
           <Switch
             checked={profile.safetyMode}
             onChange={(v) => update({ safetyMode: v })}
             label={<b>Safety mode</b>}
             hint="Extra protection when I travel home: never alone, faster alerts, share my cab details. Private — never shown to your group."
           />
-          <Switch
-            checked={Boolean(profile.silentSosEnabled)}
-            onChange={(v) => update({ silentSosEnabled: v })}
-            label="Silent SOS (hold 3 s)"
-            hint="Off by default. When on, press and hold the SOS button for 3 seconds to silently text your buddy and emergency contact with your share link and start location sharing. Does not dial 112 and shows no alert on your screen or event feed."
-          />
-          <Switch
-            checked={Boolean(profile.wrappedOptIn)}
-            onChange={(v) => update({ wrappedOptIn: v })}
-            label="Appear in Night Wrapped"
-            hint="Off by default. When on, your first name, arrival time, and buddy pair can appear on the morning recap card. Off: you're counted in totals only."
-          />
-        </div>
+        </Card>
 
-        <Card>
-          <h2 className="text-sm font-medium">Appearance</h2>
+        <Card className="flex flex-col gap-space-xs">
+          <h2 className="font-display font-semibold">Appearance</h2>
           <Switch
             checked={theme === "light"}
             onChange={(light) => setTheme(light ? "light" : "dark")}
@@ -197,14 +218,22 @@ export default function ProfilePage() {
           />
         </Card>
 
-        {error && <p className="text-sm text-danger">{error}</p>}
-        {saved && <p className="font-semibold text-success">Saved ✓</p>}
+        {error && (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        )}
+        {saved && (
+          <p role="status" className="font-semibold text-success">
+            Saved ✓
+          </p>
+        )}
 
         <Button type="submit" block disabled={saving} className="py-space-md">
           {saving ? "Saving…" : "Save"}
         </Button>
         {saved && (
-          <Link href="/" className="text-center underline">
+          <Link href="/" className="inline-flex min-h-11 items-center justify-center underline">
             Go to my groups →
           </Link>
         )}
