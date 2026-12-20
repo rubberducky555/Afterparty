@@ -6,20 +6,32 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Moon, Snowfall } from "@/components/FestiveEffects";
 import { NextPartyCountdown } from "@/components/NextPartyCountdown";
 import { PlaceSearch } from "@/components/PlaceSearch";
-import { Button, buttonClass, Card, Input, PenguinMark, cn } from "@/components/ui";
+import {
+  Button,
+  buttonClass,
+  Card,
+  ClockIcon,
+  FootprintsIcon,
+  HouseIcon,
+  Input,
+  MemberLights,
+  PenguinMark,
+  cn,
+  memberSeats,
+} from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
-import { backend, getMyProfile, needsProfileSetup, type GroupRow } from "@/lib/backend";
+import { backend, getMyProfile, needsProfileSetup, type GroupRow, type MemberRow } from "@/lib/backend";
 import { formatIst, istLocalToIso } from "@/lib/time";
 import type { Place } from "@/lib/types";
 
 type GroupCard = Pick<GroupRow, "id" | "name" | "venue_label" | "night_start" | "status" | "created_by"> & {
-  members: { user_id: string }[];
+  members: Pick<MemberRow, "user_id" | "status">[];
 };
 
-const STATUS_LABEL: Record<GroupRow["status"], { text: string; className: string }> = {
-  planning: { text: "Planning", className: "text-muted border-border" },
-  live: { text: "Live now", className: "text-warning border-warning" },
-  done: { text: "Done", className: "text-success border-success" },
+const STATUS_LABEL: Record<GroupRow["status"], { text: string; className: string; Icon: typeof ClockIcon }> = {
+  planning: { text: "Planning", className: "text-muted border-border", Icon: ClockIcon },
+  live: { text: "Live now", className: "text-warning border-warning", Icon: FootprintsIcon },
+  done: { text: "Done", className: "text-success border-success", Icon: HouseIcon },
 };
 
 export default function HomePage() {
@@ -44,7 +56,7 @@ export default function HomePage() {
         setMe(user.id);
         const { data, error } = await backend()
           .from("groups")
-          .select("id, name, venue_label, night_start, status, created_by, members(user_id)")
+          .select("id, name, venue_label, night_start, status, created_by, members(user_id, status)")
           .order("night_start", { ascending: true });
         if (error) throw new Error(error.message);
         setGroups((data ?? []) as GroupCard[]);
@@ -96,16 +108,23 @@ export default function HomePage() {
           )}
 
           {groups && groups.length > 0 && (
-            <ul className="flex flex-col gap-space-sm md:grid md:grid-cols-2">
+            <ul className={cn("flex flex-col gap-space-sm", groups.length > 1 && "md:grid md:grid-cols-2")}>
               {groups.map((g) => {
                 const s = STATUS_LABEL[g.status];
+                const seats = memberSeats(g.members.map((m) => m.user_id));
                 return (
                   <li key={g.id} className="min-w-0">
                     <Link href={`/g/${g.id}`} className="block h-full">
                       <Card className="flex h-full flex-col gap-space-xs">
                         <div className="flex items-center justify-between gap-space-sm">
                           <span className="truncate font-semibold">{g.name}</span>
-                          <span className={cn("shrink-0 rounded-full border px-space-sm py-space-xs text-xs font-medium", s.className)}>
+                          <span
+                            className={cn(
+                              "inline-flex shrink-0 items-center gap-1 rounded-full border px-space-sm py-space-xs text-xs font-medium",
+                              s.className,
+                            )}
+                          >
+                            <s.Icon className="h-3.5 w-3.5" />
                             {s.text}
                           </span>
                         </div>
@@ -117,6 +136,16 @@ export default function HomePage() {
                           {g.members.length} {g.members.length === 1 ? "member" : "members"}
                           {g.created_by === me && " · you created it"}
                         </span>
+                        {g.status !== "planning" && (
+                          <MemberLights
+                            members={g.members.map((m, i) => ({
+                              id: m.user_id,
+                              name: "",
+                              seat: seats.get(m.user_id) ?? i,
+                              home: m.status === "reached",
+                            }))}
+                          />
+                        )}
                       </Card>
                     </Link>
                   </li>
