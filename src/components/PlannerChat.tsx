@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { api } from "@/lib/api";
 import type { PlannerFormValues } from "./PlannerForm";
-import { Button, Card, Input } from "./ui";
+import { Button, Card, Input, SparkleIcon } from "./ui";
 
 type ChatMessage = {
   role: "user" | "assistant";
@@ -49,7 +49,9 @@ export function PlannerChat({
     setError(null);
     setInput("");
 
-    const history = messages.slice(-MAX_TURNS).map(({ role, text: t }) => ({ role, text: t }));
+    const history = messages
+      .slice(-MAX_TURNS)
+      .map(({ role, text: t }) => ({ role, text: t }));
     const currentForm = {
       groupName: currentValues.groupName || null,
       venueLabel: currentValues.venue?.label ?? null,
@@ -67,7 +69,12 @@ export function PlannerChat({
       setMessages((prev) => [
         ...prev,
         { role: "user", text },
-        { role: "assistant", text: res.reply, appliedFields: res.appliedFields, notes: res.notes },
+        {
+          role: "assistant",
+          text: res.reply,
+          appliedFields: res.appliedFields,
+          notes: res.notes,
+        },
       ]);
       if (Object.keys(res.patch).length > 0) {
         onPatch(res.patch);
@@ -83,10 +90,14 @@ export function PlannerChat({
   return (
     <Card className="flex flex-col gap-space-sm">
       <div className="flex flex-col gap-space-xs">
-        <h2 className="font-semibold">Quick-fill with AI (optional)</h2>
+        <h2 className="inline-flex items-center gap-space-xs font-display font-semibold">
+          <SparkleIcon className="h-4 w-4 text-info" />
+          Quick-fill with AI (optional)
+        </h2>
         <p className="text-xs text-muted">
-          Describe your plan to fill the form below (e.g. &ldquo;6 friends at Hauz Khas Village, safety mode on&rdquo;).
-          The form always shows the computed plan.
+          Describe your plan to fill the form below (e.g. &ldquo;6 friends at
+          Hauz Khas Village, safety mode on&rdquo;). The form always shows the
+          computed plan.
         </p>
       </div>
 
@@ -95,7 +106,11 @@ export function PlannerChat({
           {messages.map((m, idx) => (
             <li
               key={`${idx}-${m.role}`}
-              className={m.role === "user" ? "text-right text-text" : "text-left text-muted"}
+              className={
+                m.role === "user"
+                  ? "text-right text-text"
+                  : "text-left text-muted"
+              }
             >
               <span className="block">{m.text}</span>
               {m.appliedFields && m.appliedFields.length > 0 && (
@@ -115,14 +130,23 @@ export function PlannerChat({
 
       <form onSubmit={send} className="flex flex-col gap-space-xs">
         <Input
-          placeholder={limitReached ? "Chat turn limit reached — edit the form below" : "e.g. Connaught Place, 5 people, safety mode on"}
+          placeholder={
+            limitReached
+              ? "Chat turn limit reached — edit the form below"
+              : "e.g. Connaught Place, 5 people, safety mode on"
+          }
           value={input}
           onChange={(e) => setInput(e.target.value)}
           disabled={busy || limitReached}
           maxLength={600}
           aria-label="Describe your plan"
         />
-        <Button type="submit" variant="secondary" block disabled={busy || limitReached || !input.trim()}>
+        <Button
+          type="submit"
+          variant="secondary"
+          block
+          disabled={busy || limitReached || !input.trim()}
+        >
           {busy ? "Filling form…" : "Fill form"}
         </Button>
       </form>
